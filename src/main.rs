@@ -65,8 +65,9 @@ fn wide_name(buf: &[u16]) -> String {
     String::from_utf16_lossy(&buf[..len])
 }
 
-/// Enumeracao nativa de um diretorio. O tamanho vem direto da entrada do
-/// diretorio (sem `stat` por arquivo). Retorna as entradas e nº de erros.
+/// Native enumeration of a directory. The size comes straight from the
+/// directory entry (no per-file `stat`). Returns the entries and the number of
+/// errors.
 fn enumerate(dir: &Path) -> (Vec<NativeEntry>, u64) {
     let mut wide: Vec<u16> = dir.as_os_str().encode_wide().collect();
     if wide.last().is_none_or(|&c| c != b'\\' as u16) {
@@ -116,7 +117,7 @@ fn enumerate(dir: &Path) -> (Vec<NativeEntry>, u64) {
 #[command(
     name = "diskpeek",
     version,
-    about = "Varredura de disco nativa e multithread"
+    about = "Native multithreaded disk usage scanner"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -125,30 +126,31 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Tamanho total + maiores itens de 1o nivel + maiores arquivos
+    /// Total size, largest top-level items and largest files
     Scan {
         path: PathBuf,
         #[arg(short, long, default_value_t = 20)]
         top: usize,
     },
-    /// Maiores arquivos abaixo de um caminho
+    /// Largest files under a path
     Big {
         path: PathBuf,
-        /// Tamanho minimo (ex: 200MB, 1GB)
+        /// Minimum size (for example 200MB, 1GB)
         #[arg(short = 'm', long, default_value = "200MB")]
         min: String,
         #[arg(short, long, default_value_t = 40)]
         top: usize,
     },
-    /// Encontra pastas por nome (node_modules, venv...) e mostra o tamanho
+    /// Find folders by name (node_modules, venv, ...) and report their size
     Dirs {
         path: PathBuf,
-        /// Nomes separados por virgula
+        /// Comma-separated names
         #[arg(short, long, value_delimiter = ',')]
         names: Option<Vec<String>>,
-        /// Tamanho minimo (ex: 100MB)
+        /// Minimum size (for example 100MB)
         #[arg(short = 'M', long, default_value = "100MB")]
         min: String,
+        /// Match names case-sensitively
         #[arg(long)]
         case_sensitive: bool,
     },
@@ -249,7 +251,7 @@ fn parse_size(input: &str) -> Option<u64> {
 
 fn ensure_dir(path: &Path) {
     if !path.is_dir() {
-        eprintln!("Erro: '{}' nao e um diretorio valido.", path.display());
+        eprintln!("Error: '{}' is not a valid directory.", path.display());
         std::process::exit(1);
     }
 }
@@ -276,7 +278,7 @@ fn print_top_files(heap: BinaryHeap<Reverse<(u64, PathBuf)>>) {
     }
 }
 
-// ===================== Walker paralelo =====================
+// ===================== Parallel walker =====================
 
 fn process_dir(dir: &Path, cfg: &Config, agg: &mut Agg) -> Vec<PathBuf> {
     let (entries, errors) = enumerate(dir);
@@ -445,24 +447,24 @@ fn dir_size(dir: &Path) -> u64 {
     total
 }
 
-// ===================== Comandos =====================
+// ===================== Commands =====================
 
 fn run_scan(root: &Path, top: usize) {
     let start = Instant::now();
     let m = run(root.to_path_buf(), Mode::Scan { top });
 
-    println!("Caminho : {}", root.display());
+    println!("Path    : {}", root.display());
     println!("Total   : {} ({} bytes)", human(m.bytes), m.bytes);
-    println!("Arquivos: {}", m.files);
-    println!("Pastas  : {}", m.dirs);
-    println!("Erros   : {} (acesso negado etc.)", m.errors);
-    println!("Tempo   : {:.2?}", start.elapsed());
+    println!("Files   : {}", m.files);
+    println!("Folders : {}", m.dirs);
+    println!("Errors  : {} (access denied etc.)", m.errors);
+    println!("Time    : {:.2?}", start.elapsed());
     println!("Threads : {}", num_threads());
 
     let mut children: Vec<(OsString, u64)> = m.child.into_iter().collect();
     children.sort_by(|a, b| b.1.cmp(&a.1));
     println!(
-        "\n== Maiores itens de 1o nivel ({} de {}) ==",
+        "\n== Largest top-level items ({} of {}) ==",
         top.min(children.len()),
         children.len()
     );
@@ -470,7 +472,7 @@ fn run_scan(root: &Path, top: usize) {
         println!("{:>10}  {}", human(size), name.to_string_lossy());
     }
 
-    println!("\n== Maiores arquivos (top {}) ==", top);
+    println!("\n== Largest files (top {}) ==", top);
     print_top_files(m.heap);
 }
 
@@ -478,7 +480,7 @@ fn run_big(root: &Path, min: &str, top: usize) {
     let min_bytes = match parse_size(min) {
         Some(v) => v,
         None => {
-            eprintln!("Erro: tamanho minimo invalido '{}'.", min);
+            eprintln!("Error: invalid minimum size '{}'.", min);
             std::process::exit(1);
         }
     };
@@ -491,11 +493,11 @@ fn run_big(root: &Path, min: &str, top: usize) {
         },
     );
 
-    println!("Caminho : {}", root.display());
-    println!("Minimo  : {}", human(min_bytes));
-    println!("Achados : {} (mostrando top {})", m.big_hits, top);
-    println!("Erros   : {} (acesso negado etc.)", m.errors);
-    println!("Tempo   : {:.2?}\n", start.elapsed());
+    println!("Path    : {}", root.display());
+    println!("Minimum : {}", human(min_bytes));
+    println!("Matches : {} (showing top {})", m.big_hits, top);
+    println!("Errors  : {} (access denied etc.)", m.errors);
+    println!("Time    : {:.2?}\n", start.elapsed());
     print_top_files(m.heap);
 }
 
@@ -503,7 +505,7 @@ fn run_dirs(root: &Path, names: Option<Vec<String>>, min: &str, case_sensitive: 
     let min_bytes = match parse_size(min) {
         Some(v) => v,
         None => {
-            eprintln!("Erro: tamanho minimo invalido '{}'.", min);
+            eprintln!("Error: invalid minimum size '{}'.", min);
             std::process::exit(1);
         }
     };
@@ -559,14 +561,14 @@ fn run_dirs(root: &Path, names: Option<Vec<String>>, min: &str, case_sensitive: 
     let mut results = results_mutex.into_inner().unwrap();
     results.sort_by(|a, b| b.1.cmp(&a.1));
 
-    println!("Caminho : {}", root.display());
-    println!("Nomes   : {}", names.join(", "));
-    println!("Minimo  : {}", human(min_bytes));
-    println!("Achados : {} pastas (acima do minimo)\n", results.len());
+    println!("Path    : {}", root.display());
+    println!("Names   : {}", names.join(", "));
+    println!("Minimum : {}", human(min_bytes));
+    println!("Matches : {} folders (above minimum)\n", results.len());
     for (path, size) in &results {
         println!("{:>10}  {}", human(*size), path.display());
     }
-    println!("\nTempo   : {:.2?}", start.elapsed());
+    println!("\nTime    : {:.2?}", start.elapsed());
 }
 
 fn main() {
