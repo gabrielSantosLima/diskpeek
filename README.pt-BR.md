@@ -39,11 +39,11 @@ threads, então analisar um perfil inteiro leva segundos.
 
 ## Desempenho
 
-Medido em um perfil de 463 GB com cerca de 1,8 milhão de arquivos em 16 threads:
+Medido em um perfil de 463 GB com cerca de 1,8 milhão de arquivos em um AMD Ryzen 7 5700X3D (8 núcleos / 16 threads):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-dark.svg">
-  <img src="assets/benchmark.svg" alt="Tempo de varredura em segundos: stat por arquivo cerca de 209 s, PowerShell nativo cerca de 34 s, Rust nativo cerca de 6,4 s" width="640">
+  <img src="assets/benchmark.svg" alt="Tempo de varredura em segundos: stat por arquivo cerca de 209 s, PowerShell nativo cerca de 34 s, Rust nativo cerca de 6,4 s, em um AMD Ryzen 7 5700X3D (8 núcleos / 16 threads)" width="640">
 </picture>
 
 ## Como funciona

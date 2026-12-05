@@ -39,11 +39,11 @@ reparte entre hilos, así que analizar un perfil completo tarda segundos.
 
 ## Rendimiento
 
-Medido en un perfil de 463 GB con cerca de 1,8 millones de archivos en 16 hilos:
+Medido en un perfil de 463 GB con cerca de 1,8 millones de archivos en un AMD Ryzen 7 5700X3D (8 núcleos / 16 hilos):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-dark.svg">
-  <img src="assets/benchmark.svg" alt="Tiempo de escaneo en segundos: stat por archivo cerca de 209 s, PowerShell nativo cerca de 34 s, Rust nativo cerca de 6,4 s" width="640">
+  <img src="assets/benchmark.svg" alt="Tiempo de escaneo en segundos: stat por archivo cerca de 209 s, PowerShell nativo cerca de 34 s, Rust nativo cerca de 6,4 s, en un AMD Ryzen 7 5700X3D (8 núcleos / 16 hilos)" width="640">
 </picture>
 
 ## Cómo funciona
