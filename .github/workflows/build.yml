@@ -35,12 +35,27 @@ jobs:
         run: |
           cargo build --release
 
+      - name: Package release
+        shell: pwsh
+        run: |
+          $name = "diskpeek-x86_64-pc-windows-msvc"
+          $stage = "target/package/$name"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          Copy-Item "target/release/diskpeek.exe" $stage
+          Copy-Item "LICENSE" $stage
+          Copy-Item "README.md" $stage
+          Compress-Archive -Path "$stage/*" -DestinationPath "target/$name.zip" -Force
+          $hash = (Get-FileHash -Algorithm SHA256 -Path "target/$name.zip").Hash.ToLowerInvariant()
+          Set-Content -Path "target/$name.zip.sha256" -Value "$hash  $name.zip" -Encoding Ascii
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: build-output
           path: |
             target/release/diskpeek.exe
+            target/diskpeek-x86_64-pc-windows-msvc.zip
+            target/diskpeek-x86_64-pc-windows-msvc.zip.sha256
           if-no-files-found: error
 
       - name: Attach artifacts to the release
@@ -51,7 +66,7 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          files=("target/release/diskpeek.exe")
+          files=("target/release/diskpeek.exe" "target/diskpeek-x86_64-pc-windows-msvc.zip" "target/diskpeek-x86_64-pc-windows-msvc.zip.sha256")
           existing=()
           for file in "${files[@]}"; do
             if [ -e "$file" ]; then existing+=("$file"); fi
