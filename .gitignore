@@ -6,3 +6,7 @@ NOTES.md
 .env
 *.log
 target/
+
+# Local planning artifacts (not versioned)
+docs/plans/
+docs/mock/
