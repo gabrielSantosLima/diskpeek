@@ -1,8 +1,12 @@
+use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::io::{self, IsTerminal};
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime};
 
 use crossterm::cursor::{Hide, Show};
 use crossterm::event::{
@@ -24,6 +28,7 @@ use ratatui::{Frame, Terminal};
 
 use crate::human;
 use crate::logo::Logo;
+use crate::scanner::{self, ScanEvent};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SortMode {
@@ -110,6 +115,18 @@ struct RootEntry {
     path: PathBuf,
 }
 
+struct ScanState {
+    rx: Receiver<ScanEvent>,
+    cancel: Arc<AtomicBool>,
+    files: u64,
+    dirs: u64,
+    bytes: u64,
+    done: u64,
+    total: u64,
+    current: PathBuf,
+    started: Instant,
+}
+
 struct App {
     dir: PathBuf,
     entries: Vec<Entry>,
@@ -133,14 +150,14 @@ struct App {
     roots_selected: usize,
     roots_state: ListState,
     show_roots: bool,
+    sizes: HashMap<PathBuf, u64>,
+    scan: Option<ScanState>,
 }
 
 impl App {
     fn new() -> io::Result<Self> {
         let dir = env::current_dir()?;
-        let threads = std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(4);
+        let threads = crate::num_threads();
         let unicode = env::var("DISKPEEK_ASCII").ok().as_deref() != Some("1")
             && !matches!(env::var("TERM").as_deref(), Ok("dumb"));
         let mut app = Self {
@@ -166,6 +183,8 @@ impl App {
             roots_selected: 0,
             roots_state: ListState::default(),
             show_roots: false,
+            sizes: HashMap::new(),
+            scan: None,
         };
         app.refresh();
         Ok(app)
@@ -184,7 +203,11 @@ impl App {
                     };
                     let is_dir = metadata.is_dir();
                     let hidden = name.starts_with('.') || is_hidden(&metadata);
-                    let size = if is_dir { None } else { Some(metadata.len()) };
+                    let size = if is_dir {
+                        self.sizes.get(&path).copied()
+                    } else {
+                        Some(metadata.len())
+                    };
                     self.entries.push(Entry {
                         name,
                         path,
@@ -335,6 +358,119 @@ impl App {
         self.selected = next as usize;
         self.sync_table();
     }
+
+    fn start_scan(&mut self) {
+        if self.scan.is_some() {
+            self.note = Some("a scan is already running".to_string());
+            return;
+        }
+
+        let (tx, rx) = mpsc::channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        scanner::spawn(self.dir.clone(), self.threads, Arc::clone(&cancel), tx);
+
+        self.scan = Some(ScanState {
+            rx,
+            cancel,
+            files: 0,
+            dirs: 0,
+            bytes: 0,
+            done: 0,
+            total: 0,
+            current: self.dir.clone(),
+            started: Instant::now(),
+        });
+        self.note = Some("scanning…".to_string());
+    }
+
+    fn cancel_scan(&mut self) {
+        let cancel = self.scan.as_ref().map(|state| Arc::clone(&state.cancel));
+        if let Some(cancel) = cancel {
+            cancel.store(true, Ordering::Relaxed);
+            self.note = Some("cancelling…".to_string());
+        }
+    }
+
+    fn poll_scan(&mut self) {
+        let Some(mut state) = self.scan.take() else {
+            return;
+        };
+        let mut finished = false;
+        let mut new_sizes = None;
+        let mut note = None;
+
+        loop {
+            match state.rx.try_recv() {
+                Ok(ScanEvent::Progress {
+                    files,
+                    dirs,
+                    bytes,
+                    done,
+                    total,
+                    current,
+                }) => {
+                    state.files = files;
+                    state.dirs = dirs;
+                    state.bytes = bytes;
+                    state.done = done;
+                    state.total = total;
+                    state.current = current;
+                }
+                Ok(ScanEvent::Done {
+                    sizes,
+                    files,
+                    dirs,
+                    bytes,
+                    elapsed,
+                }) => {
+                    state.files = files;
+                    state.dirs = dirs;
+                    state.bytes = bytes;
+                    state.done = state.total;
+                    new_sizes = Some(sizes);
+                    note = Some(format!(
+                        "scan complete in {elapsed:.2?}: {} files, {} folders, {}",
+                        state.files,
+                        state.dirs,
+                        human(state.bytes)
+                    ));
+                    finished = true;
+                }
+                Ok(ScanEvent::Cancelled) => {
+                    note = Some("scan cancelled".to_string());
+                    finished = true;
+                }
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    finished = true;
+                    break;
+                }
+            }
+        }
+
+        if let Some(sizes) = new_sizes {
+            self.sizes.extend(sizes);
+        }
+        if let Some(note) = note {
+            self.note = Some(note);
+        }
+        if finished {
+            self.apply_sizes();
+        } else {
+            self.scan = Some(state);
+        }
+    }
+
+    fn apply_sizes(&mut self) {
+        for entry in &mut self.entries {
+            if entry.is_dir {
+                if let Some(size) = self.sizes.get(&entry.path) {
+                    entry.size = Some(*size);
+                }
+            }
+        }
+        self.apply_filter_sort();
+    }
 }
 
 pub fn run() -> io::Result<()> {
@@ -384,6 +520,7 @@ fn event_loop(
     app: &mut App,
 ) -> io::Result<()> {
     loop {
+        app.poll_scan();
         terminal.draw(|frame| ui(frame, app))?;
         app.tick = app.tick.wrapping_add(1);
 
@@ -464,7 +601,13 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> bool {
     }
 
     match code {
-        KeyCode::Char('q') => return true,
+        KeyCode::Char('q') => {
+            if let Some(state) = &app.scan {
+                state.cancel.store(true, Ordering::Relaxed);
+            }
+            return true;
+        }
+        KeyCode::Esc => app.cancel_scan(),
         KeyCode::Char('?') => {
             app.show_roots = false;
             app.show_help = true;
@@ -506,9 +649,7 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> bool {
         KeyCode::Char('~') => app.go_home(),
         KeyCode::Char('D') => app.open_roots(),
         KeyCode::Char('R') => app.refresh(),
-        KeyCode::Char('s') => {
-            app.note = Some("size scan arrives in M4".to_string());
-        }
+        KeyCode::Char('s') => app.start_scan(),
         _ => {}
     }
     false
@@ -758,7 +899,7 @@ fn render_details(frame: &mut Frame, app: &App, theme: &Theme, area: Rect) {
             )),
             Line::raw(""),
             Line::from(Span::styled(
-                "M2 scaffold: folder sizes arrive with the scanner (M4).",
+                "Folder sizes appear after scanning with `s`.",
                 Style::default().fg(theme.muted),
             )),
         ]
@@ -791,6 +932,11 @@ fn render_footer(frame: &mut Frame, app: &App, theme: &Theme, area: Rect) {
                 Style::default().fg(theme.muted),
             ),
         ])
+    } else if app.scan.is_some() {
+        Line::from(vec![
+            Span::styled("scanning…", Style::default().fg(theme.accent2)),
+            Span::styled("  esc cancel  ·  q quit", Style::default().fg(theme.muted)),
+        ])
     } else {
         Line::from(vec![
             Span::styled("↑↓/jk", Style::default().fg(theme.accent)),
@@ -821,19 +967,43 @@ fn render_footer(frame: &mut Frame, app: &App, theme: &Theme, area: Rect) {
 }
 
 fn render_status(frame: &mut Frame, app: &App, theme: &Theme, area: Rect) {
-    let text = if let Some(note) = &app.note {
-        note.clone()
+    let line = if let Some(scan) = &app.scan {
+        let ratio = if scan.total == 0 {
+            0.0
+        } else {
+            scan.done as f64 / scan.total as f64
+        };
+        let bar = progress_bar(ratio, 16, app.unicode);
+        let icon = spinner(scan.started.elapsed(), app.unicode);
+        let text = format!(
+            "scanning {icon} {} · {} files · {} folders · {} · {}/{} items · {:.1?}  {bar}",
+            scan.current.display(),
+            fmt_num(scan.files),
+            fmt_num(scan.dirs),
+            human(scan.bytes),
+            scan.done.min(scan.total),
+            scan.total,
+            scan.started.elapsed(),
+        );
+        Line::from(vec![
+            Span::styled("● ", Style::default().fg(theme.accent2)),
+            Span::styled(text, Style::default().fg(theme.fg)),
+        ])
     } else {
-        format!(
-            "ready · {} items · {}",
-            app.entries.len(),
-            app.dir.display()
-        )
+        let text = if let Some(note) = &app.note {
+            note.clone()
+        } else {
+            format!(
+                "ready · {} items · {}",
+                app.entries.len(),
+                app.dir.display()
+            )
+        };
+        Line::from(vec![
+            Span::styled("● ", Style::default().fg(theme.accent2)),
+            Span::styled(text, Style::default().fg(theme.muted)),
+        ])
     };
-    let line = Line::from(vec![
-        Span::styled("● ", Style::default().fg(theme.accent2)),
-        Span::styled(text, Style::default().fg(theme.muted)),
-    ]);
     frame.render_widget(Paragraph::new(line).style(theme.base()), area);
 }
 
@@ -847,7 +1017,7 @@ fn render_help(frame: &mut Frame, app: &App, theme: &Theme) {
         .style(theme.base());
     let mut lines = vec![
         Line::from(Span::styled(
-            "diskpeek — interactive (M3 navigation)",
+            "diskpeek — interactive (M4 scanning)",
             Style::default()
                 .fg(theme.accent2)
                 .add_modifier(Modifier::BOLD),
@@ -866,7 +1036,8 @@ fn render_help(frame: &mut Frame, app: &App, theme: &Theme) {
         ("o", "cycle sort (size, name, modified)"),
         ("/", "fuzzy filter"),
         ("t", "toggle light/dark override"),
-        ("s", "scan sizes (arrives in M4)"),
+        ("s", "scan the current folder"),
+        ("Esc", "cancel a running scan"),
         ("?", "toggle this help"),
         ("q", "quit"),
     ];
@@ -934,6 +1105,42 @@ fn render_roots(frame: &mut Frame, app: &mut App, theme: &Theme) {
         )
         .highlight_symbol("› ");
     frame.render_stateful_widget(list, area, &mut app.roots_state);
+}
+
+fn fmt_num(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (index, ch) in digits.chars().rev().enumerate() {
+        if index > 0 && index % 3 == 0 {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out.chars().rev().collect()
+}
+
+fn progress_bar(ratio: f64, width: usize, unicode: bool) -> String {
+    let ratio = ratio.clamp(0.0, 1.0);
+    let filled = (ratio * width as f64).round() as usize;
+    let (full, empty) = if unicode { ('█', '░') } else { ('#', '-') };
+    let mut out = String::with_capacity(width + 2);
+    out.push('[');
+    for index in 0..width {
+        out.push(if index < filled { full } else { empty });
+    }
+    out.push(']');
+    out
+}
+
+fn spinner(elapsed: Duration, unicode: bool) -> char {
+    let index = (elapsed.as_millis() / 120) as usize;
+    if unicode {
+        const FRAMES: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+        FRAMES[index % FRAMES.len()]
+    } else {
+        const FRAMES: [char; 4] = ['|', '/', '-', '\\'];
+        FRAMES[index % FRAMES.len()]
+    }
 }
 
 fn centered_rect(percent_x: u16, percent_y: u16, area: Rect) -> Rect {

@@ -10,6 +10,7 @@ use std::time::Instant;
 use std::{mem, ptr};
 
 mod logo;
+mod scanner;
 mod tui;
 
 // ===================== Win32 FFI =====================
@@ -125,6 +126,10 @@ fn enumerate(dir: &Path) -> (Vec<NativeEntry>, u64) {
 struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,
+
+    /// Worker threads for scanning (0 = one per available core)
+    #[arg(long, global = true, default_value_t = 0)]
+    threads: usize,
 }
 
 #[derive(Subcommand)]
@@ -204,7 +209,13 @@ struct Merged {
 
 // ===================== Helpers =====================
 
+static THREADS: AtomicUsize = AtomicUsize::new(0);
+
 fn num_threads() -> usize {
+    let configured = THREADS.load(Ordering::Relaxed);
+    if configured > 0 {
+        return configured;
+    }
     std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4)
@@ -576,6 +587,9 @@ fn run_dirs(root: &Path, names: Option<Vec<String>>, min: &str, case_sensitive: 
 
 fn main() {
     let cli = Cli::parse();
+    if cli.threads > 0 {
+        THREADS.store(cli.threads, Ordering::Relaxed);
+    }
     match cli.command {
         None => {
             if let Err(err) = tui::run() {
