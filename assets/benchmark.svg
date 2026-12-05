@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" role="img" aria-label="Scan time in seconds: per-file stat about 209 s, native PowerShell about 34 s, native Rust about 6.4 s">
+  <text x="24" y="30" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#11131a">Scan time (seconds, lower is better)</text>
+  <g stroke="#dfe3ec" stroke-width="1">
+    <line x1="90" y1="320" x2="610" y2="320"/>
+    <line x1="90" y1="260.9" x2="610" y2="260.9"/>
+    <line x1="90" y1="201.8" x2="610" y2="201.8"/>
+    <line x1="90" y1="142.7" x2="610" y2="142.7"/>
+    <line x1="90" y1="83.6" x2="610" y2="83.6"/>
+  </g>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#5b6172" text-anchor="end">
+    <text x="80" y="324">0</text>
+    <text x="80" y="264.9">50</text>
+    <text x="80" y="205.8">100</text>
+    <text x="80" y="146.7">150</text>
+    <text x="80" y="87.6">200</text>
+  </g>
+  <rect x="128.7" y="73.1" width="96" height="246.9" rx="6" fill="#2a4bd7"/>
+  <rect x="302" y="279.8" width="96" height="40.2" rx="6" fill="#2a4bd7"/>
+  <rect x="475.3" y="312.4" width="96" height="7.6" rx="4" fill="#12707f"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#11131a" text-anchor="middle">
+    <text x="176.7" y="65">209 s</text>
+    <text x="350" y="271.8">34 s</text>
+    <text x="523.3" y="304.4">6.4 s</text>
+  </g>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#5b6172" text-anchor="middle">
+    <text x="176.7" y="342">Rust + stat</text>
+    <text x="350" y="342">PowerShell</text>
+    <text x="523.3" y="342">Native Rust 16t</text>
+  </g>
+  <text x="24" y="370" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" fill="#5b6172">463 GB profile, about 1.8 million files, 16 threads</text>
+</svg>

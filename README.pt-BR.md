@@ -41,11 +41,10 @@ threads, então analisar um perfil inteiro leva segundos.
 
 Medido em um perfil de 463 GB com cerca de 1,8 milhão de arquivos em 16 threads:
 
-| Abordagem | Tempo |
-| --- | --- |
-| Rust com `stat` por arquivo | cerca de 209 s |
-| PowerShell nativo (C# P/Invoke) | cerca de 34 s |
-| **Rust nativo (16 threads)** | **cerca de 6,4 s** |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-dark.svg">
+  <img src="assets/benchmark.svg" alt="Tempo de varredura em segundos: stat por arquivo cerca de 209 s, PowerShell nativo cerca de 34 s, Rust nativo cerca de 6,4 s" width="640">
+</picture>
 
 ## Como funciona
 

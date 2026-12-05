@@ -41,11 +41,10 @@ threads, so scanning a full profile takes seconds.
 
 Measured on a 463 GB profile with about 1.8 million files on 16 threads:
 
-| Approach | Time |
-| --- | --- |
-| Rust with a per-file `stat` | about 209 s |
-| Native PowerShell (C# P/Invoke) | about 34 s |
-| **Native Rust (16 threads)** | **about 6.4 s** |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-dark.svg">
+  <img src="assets/benchmark.svg" alt="Scan time in seconds: per-file stat about 209 s, native PowerShell about 34 s, native Rust about 6.4 s" width="640">
+</picture>
 
 ## How it works
 

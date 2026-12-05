@@ -41,11 +41,10 @@ reparte entre hilos, así que analizar un perfil completo tarda segundos.
 
 Medido en un perfil de 463 GB con cerca de 1,8 millones de archivos en 16 hilos:
 
-| Enfoque | Tiempo |
-| --- | --- |
-| Rust con `stat` por archivo | cerca de 209 s |
-| PowerShell nativo (C# P/Invoke) | cerca de 34 s |
-| **Rust nativo (16 hilos)** | **cerca de 6,4 s** |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-dark.svg">
+  <img src="assets/benchmark.svg" alt="Tiempo de escaneo en segundos: stat por archivo cerca de 209 s, PowerShell nativo cerca de 34 s, Rust nativo cerca de 6,4 s" width="640">
+</picture>
 
 ## Cómo funciona
 
