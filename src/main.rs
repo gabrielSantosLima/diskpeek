@@ -121,7 +121,8 @@ fn enumerate(dir: &Path) -> (Vec<NativeEntry>, u64) {
 #[command(
     name = "diskpeek",
     version,
-    about = "Native multithreaded disk usage scanner"
+    about = "Native multithreaded disk usage scanner",
+    long_about = "Native multithreaded disk usage scanner.\n\nRun `diskpeek` with no arguments to open the interactive browser, or use a subcommand for a one-shot report."
 )]
 struct Cli {
     #[command(subcommand)]

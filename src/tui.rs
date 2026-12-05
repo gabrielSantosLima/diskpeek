@@ -152,6 +152,7 @@ struct App {
     show_roots: bool,
     sizes: HashMap<PathBuf, u64>,
     scan: Option<ScanState>,
+    show_welcome: bool,
 }
 
 impl App {
@@ -160,6 +161,7 @@ impl App {
         let threads = crate::num_threads();
         let unicode = env::var("DISKPEEK_ASCII").ok().as_deref() != Some("1")
             && !matches!(env::var("TERM").as_deref(), Ok("dumb"));
+        let show_welcome = !welcome_seen();
         let mut app = Self {
             dir,
             entries: Vec::new(),
@@ -185,6 +187,7 @@ impl App {
             show_roots: false,
             sizes: HashMap::new(),
             scan: None,
+            show_welcome,
         };
         app.refresh();
         Ok(app)
@@ -329,6 +332,11 @@ impl App {
         self.roots_selected = 0;
         self.roots_state.select(Some(0));
         self.show_roots = true;
+    }
+
+    fn dismiss_welcome(&mut self) {
+        self.show_welcome = false;
+        mark_welcome_seen();
     }
 
     fn move_roots(&mut self, delta: i32) {
@@ -543,6 +551,11 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> bool {
         return true;
     }
 
+    if app.show_welcome {
+        app.dismiss_welcome();
+        return false;
+    }
+
     if app.show_roots {
         match code {
             KeyCode::Esc | KeyCode::Char('q') => app.show_roots = false,
@@ -703,6 +716,9 @@ fn ui(frame: &mut Frame, app: &mut App) {
     }
     if app.show_roots {
         render_roots(frame, app, &theme);
+    }
+    if app.show_welcome {
+        render_welcome(frame, &theme);
     }
 }
 
@@ -1143,6 +1159,60 @@ fn spinner(elapsed: Duration, unicode: bool) -> char {
     }
 }
 
+fn render_welcome(frame: &mut Frame, theme: &Theme) {
+    let area = centered_rect(68, 72, frame.area());
+    frame.render_widget(Clear, area);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(Style::default().fg(theme.accent2))
+        .title(" Welcome ")
+        .style(theme.base());
+    let lines = vec![
+        Line::from(Span::styled(
+            "diskpeek",
+            Style::default()
+                .fg(theme.accent2)
+                .add_modifier(Modifier::BOLD),
+        )),
+        Line::from(Span::styled(
+            "Interactive disk browser · read-only",
+            Style::default().fg(theme.muted),
+        )),
+        Line::raw(""),
+        Line::from(Span::styled(
+            "Move with ↑/↓ or j/k. Enter opens a folder, Backspace goes up.",
+            Style::default().fg(theme.fg),
+        )),
+        Line::from(Span::styled(
+            "Press s to scan the current folder (Esc cancels).",
+            Style::default().fg(theme.fg),
+        )),
+        Line::from(Span::styled(
+            "Use / to filter, D for drives and WSL, ? for help, q to quit.",
+            Style::default().fg(theme.fg),
+        )),
+        Line::raw(""),
+        Line::from(Span::styled(
+            "The animated logo in the header turns like a product on a turntable.",
+            Style::default().fg(theme.muted),
+        )),
+        Line::raw(""),
+        Line::from(Span::styled(
+            "Press any key to start.",
+            Style::default()
+                .fg(theme.accent)
+                .add_modifier(Modifier::BOLD),
+        )),
+    ];
+    frame.render_widget(
+        Paragraph::new(lines)
+            .style(theme.base())
+            .block(block)
+            .wrap(Wrap { trim: true }),
+        area,
+    );
+}
+
 fn centered_rect(percent_x: u16, percent_y: u16, area: Rect) -> Rect {
     let vertical = Layout::default()
         .direction(Direction::Vertical)
@@ -1173,6 +1243,32 @@ fn fmt_time(time: SystemTime) -> String {
     match datetime.format(&time::format_description::well_known::Rfc3339) {
         Ok(text) => text.chars().take(16).collect::<String>().replace('T', " "),
         Err(_) => "—".to_string(),
+    }
+}
+
+fn welcome_marker() -> Option<PathBuf> {
+    let base = env::var("LOCALAPPDATA")
+        .ok()
+        .map(PathBuf::from)
+        .or_else(|| env::var("XDG_STATE_HOME").ok().map(PathBuf::from))
+        .or_else(|| {
+            env::var("HOME")
+                .ok()
+                .map(|home| PathBuf::from(home).join(".local").join("state"))
+        })?;
+    Some(base.join("diskpeek").join("welcome-seen"))
+}
+
+fn welcome_seen() -> bool {
+    welcome_marker().map(|path| path.exists()).unwrap_or(true)
+}
+
+fn mark_welcome_seen() {
+    if let Some(path) = welcome_marker() {
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::write(path, b"1");
     }
 }
 

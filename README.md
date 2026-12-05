@@ -102,6 +102,31 @@ diskpeek big "C:\Users\me" --min 1GB --top 40
 diskpeek dirs "C:\Users\me" --names node_modules,venv --min 300MB
 ```
 
+## Interactive mode
+
+Run `diskpeek` with no arguments to open the interactive browser. It starts in
+the current working directory and is read-only.
+
+```bash
+diskpeek
+```
+
+| Key | Action |
+| --- | --- |
+| `↑` / `↓` or `j` / `k` | Move selection |
+| `Enter` / `→` | Open a folder |
+| `Backspace` / `←` | Go up |
+| `[` / `]` | History back / forward |
+| `s` | Scan the current folder (`Esc` cancels) |
+| `/` | Fuzzy filter |
+| `h` | Show or hide hidden items |
+| `o` | Cycle sort (size, name, modified) |
+| `~` | Jump to home |
+| `D` | Open location (drives, home, WSL) |
+| `R` | Reload |
+| `?` | Help |
+| `q` | Quit |
+
 ## Configuration
 
 | Flag | Applies to | Description |
@@ -110,6 +135,7 @@ diskpeek dirs "C:\Users\me" --names node_modules,venv --min 300MB
 | `--min SIZE` | `big`, `dirs` | Minimum size, for example `200KB`, `50MB` or `1GB`. |
 | `--names LIST` | `dirs` | Comma-separated folder names. |
 | `--case-sensitive` | `dirs` | Match names case-sensitively. |
+| `--threads N` | all | Worker threads for scanning (0 = one per core). |
 
 ## Development
 

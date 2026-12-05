@@ -102,6 +102,31 @@ diskpeek big "C:\Users\me" --min 1GB --top 40
 diskpeek dirs "C:\Users\me" --names node_modules,venv --min 300MB
 ```
 
+## Modo interativo
+
+Execute `diskpeek` sem argumentos para abrir o navegador interativo. Ele começa
+na pasta atual e é somente leitura.
+
+```bash
+diskpeek
+```
+
+| Tecla | Ação |
+| --- | --- |
+| `↑` / `↓` ou `j` / `k` | Mover a seleção |
+| `Enter` / `→` | Abrir uma pasta |
+| `Backspace` / `←` | Subir |
+| `[` / `]` | Histórico para trás / frente |
+| `s` | Medir a pasta atual (`Esc` cancela) |
+| `/` | Filtro fuzzy |
+| `h` | Mostrar ou ocultar itens ocultos |
+| `o` | Alternar ordenação (tamanho, nome, modificado) |
+| `~` | Ir para o home |
+| `D` | Abrir local (drives, home, WSL) |
+| `R` | Recarregar |
+| `?` | Ajuda |
+| `q` | Sair |
+
 ## Configuração
 
 | Flag | Aplica-se a | Descrição |
@@ -110,6 +135,7 @@ diskpeek dirs "C:\Users\me" --names node_modules,venv --min 300MB
 | `--min SIZE` | `big`, `dirs` | Tamanho mínimo, por exemplo `200KB`, `50MB` ou `1GB`. |
 | `--names LIST` | `dirs` | Nomes de pastas separados por vírgula. |
 | `--case-sensitive` | `dirs` | Diferencia maiúsculas de minúsculas ao casar nomes. |
+| `--threads N` | all | Threads de trabalho para o scan (0 = uma por núcleo). |
 
 ## Desenvolvimento
 
