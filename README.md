@@ -62,6 +62,23 @@ Measured on a 463 GB profile with about 1.8 million files on an AMD Ryzen 7 5700
 - Rust with the MSVC target to build from source.
 - Visual Studio 2022 C++ build tools (for `vcvars64.bat`).
 
+## Install (Windows)
+
+One line with PowerShell 5.1 or newer:
+
+```powershell
+irm https://raw.githubusercontent.com/gabrielSantosLima/diskpeek/main/install.ps1 | iex
+```
+
+PowerShell 7 or newer:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/gabrielSantosLima/diskpeek/main/install.ps1)))
+```
+
+The installer puts `diskpeek.exe` in `%LOCALAPPDATA%\Programs\diskpeek` and adds
+that folder to your user PATH. Run `uninstall.ps1` the same way to remove it.
+
 ## Getting started
 
 Build from source:

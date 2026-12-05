@@ -61,6 +61,24 @@ Medido em um perfil de 463 GB com cerca de 1,8 milhão de arquivos em um AMD Ryz
 - Rust com o alvo MSVC para compilar do código-fonte.
 - Ferramentas de build C++ do Visual Studio 2022 (para o `vcvars64.bat`).
 
+## Instalação (Windows)
+
+Uma linha com PowerShell 5.1 ou mais novo:
+
+```powershell
+irm https://raw.githubusercontent.com/gabrielSantosLima/diskpeek/main/install.ps1 | iex
+```
+
+PowerShell 7 ou mais novo:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/gabrielSantosLima/diskpeek/main/install.ps1)))
+```
+
+O instalador coloca o `diskpeek.exe` em `%LOCALAPPDATA%\Programs\diskpeek` e
+adiciona essa pasta ao PATH do usuário. Rode o `uninstall.ps1` da mesma forma
+para remover.
+
 ## Começando
 
 Compile a partir do código-fonte:
