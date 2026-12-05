@@ -1,6 +1,6 @@
 [package]
 name = "diskpeek"
-version = "0.1.0"
+version = "1.0.1"
 edition = "2021"
 description = "Fast, multithreaded disk usage scanner (native Win32, Rust)"
 

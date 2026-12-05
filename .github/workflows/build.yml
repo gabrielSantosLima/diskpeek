@@ -31,6 +31,20 @@ jobs:
           ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
 
+      - name: Sync crate version
+        shell: pwsh
+        run: |
+          $tag = "${{ inputs.tag }}"
+          if (-not $tag) {
+            Write-Host "No tag provided; keeping the Cargo.toml version."
+            exit 0
+          }
+          $version = $tag.TrimStart('v')
+          $content = Get-Content Cargo.toml -Raw
+          $content = [regex]::Replace($content, '(?m)^version = ".*"', 'version = "' + $version + '"')
+          Set-Content -Path Cargo.toml -Value $content -NoNewline
+          Write-Host "Set Cargo.toml version to $version"
+
       - name: Build
         run: |
           cargo build --release
