@@ -6,6 +6,9 @@ description = "Fast, multithreaded disk usage scanner (native Win32, Rust)"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+ratatui = "0.29"
+crossterm = "0.28"
+time = { version = "0.3", features = ["formatting"] }
 
 [profile.release]
 opt-level = 3

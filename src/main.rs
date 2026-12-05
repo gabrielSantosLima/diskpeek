@@ -9,6 +9,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use std::{mem, ptr};
 
+mod logo;
+mod tui;
+
 // ===================== Win32 FFI =====================
 
 const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
@@ -121,7 +124,7 @@ fn enumerate(dir: &Path) -> (Vec<NativeEntry>, u64) {
 )]
 struct Cli {
     #[command(subcommand)]
-    command: Commands,
+    command: Option<Commands>,
 }
 
 #[derive(Subcommand)]
@@ -574,20 +577,26 @@ fn run_dirs(root: &Path, names: Option<Vec<String>>, min: &str, case_sensitive: 
 fn main() {
     let cli = Cli::parse();
     match cli.command {
-        Commands::Scan { path, top } => {
+        None => {
+            if let Err(err) = tui::run() {
+                eprintln!("Error: {err}");
+                std::process::exit(1);
+            }
+        }
+        Some(Commands::Scan { path, top }) => {
             ensure_dir(&path);
             run_scan(&path, top);
         }
-        Commands::Big { path, min, top } => {
+        Some(Commands::Big { path, min, top }) => {
             ensure_dir(&path);
             run_big(&path, &min, top);
         }
-        Commands::Dirs {
+        Some(Commands::Dirs {
             path,
             names,
             min,
             case_sensitive,
-        } => {
+        }) => {
             ensure_dir(&path);
             run_dirs(&path, names, &min, case_sensitive);
         }
