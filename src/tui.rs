@@ -17,7 +17,9 @@ use ratatui::backend::CrosstermBackend;
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Cell, Clear, Paragraph, Row, Table, TableState, Wrap};
+use ratatui::widgets::{
+    Block, Borders, Cell, Clear, List, ListItem, ListState, Paragraph, Row, Table, TableState, Wrap,
+};
 use ratatui::{Frame, Terminal};
 
 use crate::human;
@@ -103,6 +105,11 @@ struct Entry {
     hidden: bool,
 }
 
+struct RootEntry {
+    label: String,
+    path: PathBuf,
+}
+
 struct App {
     dir: PathBuf,
     entries: Vec<Entry>,
@@ -120,6 +127,12 @@ struct App {
     logo: Logo,
     table: TableState,
     list_chunk: Rect,
+    history: Vec<PathBuf>,
+    forward: Vec<PathBuf>,
+    roots: Vec<RootEntry>,
+    roots_selected: usize,
+    roots_state: ListState,
+    show_roots: bool,
 }
 
 impl App {
@@ -147,6 +160,12 @@ impl App {
             logo: Logo::new(),
             table: TableState::default(),
             list_chunk: Rect::default(),
+            history: Vec::new(),
+            forward: Vec::new(),
+            roots: build_roots(),
+            roots_selected: 0,
+            roots_state: ListState::default(),
+            show_roots: false,
         };
         app.refresh();
         Ok(app)
@@ -226,13 +245,22 @@ impl App {
         }
     }
 
+    fn navigate_to(&mut self, target: PathBuf) {
+        if target == self.dir {
+            return;
+        }
+        self.history.push(self.dir.clone());
+        self.forward.clear();
+        self.dir = target;
+        self.selected = 0;
+        self.filter.clear();
+        self.refresh();
+    }
+
     fn open_selected(&mut self) {
         if let Some(entry) = self.entries.get(self.selected) {
             if entry.is_dir {
-                self.dir = entry.path.clone();
-                self.selected = 0;
-                self.filter.clear();
-                self.refresh();
+                self.navigate_to(entry.path.clone());
             }
         }
     }
@@ -240,11 +268,61 @@ impl App {
     fn go_up(&mut self) {
         if let Some(parent) = self.dir.parent() {
             if parent != self.dir {
-                self.dir = parent.to_path_buf();
-                self.selected = 0;
-                self.filter.clear();
-                self.refresh();
+                let parent = parent.to_path_buf();
+                self.navigate_to(parent);
             }
+        }
+    }
+
+    fn back(&mut self) {
+        if let Some(previous) = self.history.pop() {
+            self.forward.push(self.dir.clone());
+            self.dir = previous;
+            self.selected = 0;
+            self.filter.clear();
+            self.refresh();
+        }
+    }
+
+    fn forward(&mut self) {
+        if let Some(next) = self.forward.pop() {
+            self.history.push(self.dir.clone());
+            self.dir = next;
+            self.selected = 0;
+            self.filter.clear();
+            self.refresh();
+        }
+    }
+
+    fn go_home(&mut self) {
+        if let Ok(home) = env::var("USERPROFILE").or_else(|_| env::var("HOME")) {
+            self.navigate_to(PathBuf::from(home));
+        }
+    }
+
+    fn open_roots(&mut self) {
+        self.show_help = false;
+        self.roots = build_roots();
+        self.roots_selected = 0;
+        self.roots_state.select(Some(0));
+        self.show_roots = true;
+    }
+
+    fn move_roots(&mut self, delta: i32) {
+        if self.roots.is_empty() {
+            return;
+        }
+        let last = self.roots.len() as i32 - 1;
+        let next = (self.roots_selected as i32 + delta).clamp(0, last);
+        self.roots_selected = next as usize;
+        self.roots_state.select(Some(self.roots_selected));
+    }
+
+    fn choose_root(&mut self) {
+        if let Some(root) = self.roots.get(self.roots_selected) {
+            let path = root.path.clone();
+            self.show_roots = false;
+            self.navigate_to(path);
         }
     }
 
@@ -328,6 +406,17 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> bool {
         return true;
     }
 
+    if app.show_roots {
+        match code {
+            KeyCode::Esc | KeyCode::Char('q') => app.show_roots = false,
+            KeyCode::Up | KeyCode::Char('k') => app.move_roots(-1),
+            KeyCode::Down | KeyCode::Char('j') => app.move_roots(1),
+            KeyCode::Enter | KeyCode::Char(' ') => app.choose_root(),
+            _ => {}
+        }
+        return false;
+    }
+
     if app.show_help {
         if matches!(code, KeyCode::Esc | KeyCode::Char('?') | KeyCode::Char('q')) {
             app.show_help = false;
@@ -360,9 +449,26 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> bool {
         return false;
     }
 
+    if modifiers.contains(KeyModifiers::ALT) {
+        match code {
+            KeyCode::Left => {
+                app.back();
+                return false;
+            }
+            KeyCode::Right => {
+                app.forward();
+                return false;
+            }
+            _ => {}
+        }
+    }
+
     match code {
         KeyCode::Char('q') => return true,
-        KeyCode::Char('?') => app.show_help = true,
+        KeyCode::Char('?') => {
+            app.show_roots = false;
+            app.show_help = true;
+        }
         KeyCode::Up | KeyCode::Char('k') => app.move_selection(-1),
         KeyCode::Down | KeyCode::Char('j') => app.move_selection(1),
         KeyCode::PageUp => app.move_selection(-10),
@@ -395,6 +501,11 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> bool {
             app.filter_mode = true;
             app.filter.clear();
         }
+        KeyCode::Char('[') => app.back(),
+        KeyCode::Char(']') => app.forward(),
+        KeyCode::Char('~') => app.go_home(),
+        KeyCode::Char('D') => app.open_roots(),
+        KeyCode::Char('R') => app.refresh(),
         KeyCode::Char('s') => {
             app.note = Some("size scan arrives in M4".to_string());
         }
@@ -404,6 +515,9 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> bool {
 }
 
 fn handle_mouse(app: &mut App, mouse: MouseEvent) {
+    if app.show_help || app.show_roots {
+        return;
+    }
     match mouse.kind {
         MouseEventKind::ScrollDown => app.move_selection(3),
         MouseEventKind::ScrollUp => app.move_selection(-3),
@@ -445,6 +559,9 @@ fn ui(frame: &mut Frame, app: &mut App) {
 
     if app.show_help {
         render_help(frame, app, &theme);
+    }
+    if app.show_roots {
+        render_roots(frame, app, &theme);
     }
 }
 
@@ -682,12 +799,18 @@ fn render_footer(frame: &mut Frame, app: &App, theme: &Theme, area: Rect) {
             Span::styled(" open  ", Style::default().fg(theme.muted)),
             Span::styled("⌫", Style::default().fg(theme.accent)),
             Span::styled(" up  ", Style::default().fg(theme.muted)),
+            Span::styled("[/]", Style::default().fg(theme.accent)),
+            Span::styled(" history  ", Style::default().fg(theme.muted)),
             Span::styled("h", Style::default().fg(theme.accent)),
             Span::styled(" hidden  ", Style::default().fg(theme.muted)),
             Span::styled("o", Style::default().fg(theme.accent)),
             Span::styled(" sort  ", Style::default().fg(theme.muted)),
             Span::styled("/", Style::default().fg(theme.accent)),
             Span::styled(" filter  ", Style::default().fg(theme.muted)),
+            Span::styled("~", Style::default().fg(theme.accent)),
+            Span::styled(" home  ", Style::default().fg(theme.muted)),
+            Span::styled("D", Style::default().fg(theme.accent)),
+            Span::styled(" roots  ", Style::default().fg(theme.muted)),
             Span::styled("?", Style::default().fg(theme.accent)),
             Span::styled(" help  ", Style::default().fg(theme.muted)),
             Span::styled("q", Style::default().fg(theme.accent)),
@@ -724,7 +847,7 @@ fn render_help(frame: &mut Frame, app: &App, theme: &Theme) {
         .style(theme.base());
     let mut lines = vec![
         Line::from(Span::styled(
-            "diskpeek — interactive (M2 scaffold)",
+            "diskpeek — interactive (M3 navigation)",
             Style::default()
                 .fg(theme.accent2)
                 .add_modifier(Modifier::BOLD),
@@ -735,6 +858,10 @@ fn render_help(frame: &mut Frame, app: &App, theme: &Theme) {
         ("↑ ↓ / j k", "move selection"),
         ("Enter / → / l", "open folder"),
         ("Backspace / ← / u", "go up"),
+        ("[ / ]  or Alt+←/→", "history back / forward"),
+        ("~", "jump to home"),
+        ("D", "open location (drives, home, WSL)"),
+        ("R", "reload the current folder"),
         ("h", "show or hide hidden items"),
         ("o", "cycle sort (size, name, modified)"),
         ("/", "fuzzy filter"),
@@ -770,6 +897,45 @@ fn render_help(frame: &mut Frame, app: &App, theme: &Theme) {
     );
 }
 
+fn render_roots(frame: &mut Frame, app: &mut App, theme: &Theme) {
+    let area = centered_rect(62, 64, frame.area());
+    frame.render_widget(Clear, area);
+    let items: Vec<ListItem> = app
+        .roots
+        .iter()
+        .map(|root| {
+            ListItem::new(Line::from(vec![
+                Span::styled(
+                    format!("{:<6}", root.label),
+                    Style::default()
+                        .fg(theme.accent)
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Span::styled(
+                    root.path.display().to_string(),
+                    Style::default().fg(theme.fg),
+                ),
+            ]))
+        })
+        .collect();
+    let list = List::new(items)
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_style(Style::default().fg(theme.accent))
+                .title(" Open location ")
+                .style(theme.base()),
+        )
+        .highlight_style(
+            Style::default()
+                .bg(theme.selection)
+                .fg(theme.fg)
+                .add_modifier(Modifier::BOLD),
+        )
+        .highlight_symbol("› ");
+    frame.render_stateful_widget(list, area, &mut app.roots_state);
+}
+
 fn centered_rect(percent_x: u16, percent_y: u16, area: Rect) -> Rect {
     let vertical = Layout::default()
         .direction(Direction::Vertical)
@@ -801,6 +967,51 @@ fn fmt_time(time: SystemTime) -> String {
         Ok(text) => text.chars().take(16).collect::<String>().replace('T', " "),
         Err(_) => "—".to_string(),
     }
+}
+
+fn build_roots() -> Vec<RootEntry> {
+    let mut roots = Vec::new();
+
+    #[cfg(windows)]
+    {
+        for letter in b'A'..=b'Z' {
+            let path = format!("{}:\\", letter as char);
+            if std::path::Path::new(&path).exists() {
+                roots.push(RootEntry {
+                    label: format!("{}:", letter as char),
+                    path: PathBuf::from(path),
+                });
+            }
+        }
+    }
+
+    #[cfg(not(windows))]
+    {
+        roots.push(RootEntry {
+            label: "/".to_string(),
+            path: PathBuf::from("/"),
+        });
+    }
+
+    if let Ok(home) = env::var("USERPROFILE").or_else(|_| env::var("HOME")) {
+        roots.push(RootEntry {
+            label: "home".to_string(),
+            path: PathBuf::from(home),
+        });
+    }
+
+    #[cfg(windows)]
+    {
+        let wsl = PathBuf::from(r"\\wsl$");
+        if wsl.exists() {
+            roots.push(RootEntry {
+                label: "wsl".to_string(),
+                path: wsl,
+            });
+        }
+    }
+
+    roots
 }
 
 fn detect_theme() -> ThemeKind {
