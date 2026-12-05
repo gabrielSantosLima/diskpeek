@@ -1,0 +1,122 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+  <img src="assets/logo.svg" alt="diskpeek" width="200" />
+</picture>
+
+# diskpeek
+
+Escáner de uso de disco rápido, nativo y multihilo para Windows.
+
+[![CI](https://github.com/gabrielSantosLima/diskpeek/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielSantosLima/diskpeek/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/gabrielSantosLima/diskpeek?label=release)](https://github.com/gabrielSantosLima/diskpeek/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[English](README.md) | [Português (Brasil)](README.pt-BR.md) | [Español](README.es.md)
+
+</div>
+
+diskpeek es un escáner de uso de disco rápido, nativo y multihilo para Windows.
+Muestra el tamaño total, las carpetas y archivos más grandes de primer nivel y
+localiza carpetas de caché como `node_modules` y entornos virtuales para ayudarte
+a liberar espacio.
+
+Los tamaños se leen directamente de la entrada del directorio mediante
+`FindFirstFileExW` (FFI de kernel32) — sin `stat` por archivo — y el recorrido se
+reparte entre hilos, así que analizar un perfil completo tarda segundos.
+
+## Características principales
+
+- **Enumeración nativa** — los tamaños vienen de `WIN32_FIND_DATAW`, evitando una
+  llamada al sistema por archivo.
+- **Multihilo** — los directorios se consumen de una cola compartida por todos
+  los núcleos de la CPU.
+- **Tres informes** — `scan` (totales y las carpetas y archivos más grandes),
+  `big` (archivos más grandes) y `dirs` (carpetas de caché por nombre).
+- **Seguro por defecto** — omite reparse points como las junctions de OneDrive y
+  cuenta los errores de acceso denegado en lugar de abortar.
+
+## Rendimiento
+
+Medido en un perfil de 463 GB con cerca de 1,8 millones de archivos en 16 hilos:
+
+| Enfoque | Tiempo |
+| --- | --- |
+| Rust con `stat` por archivo | cerca de 209 s |
+| PowerShell nativo (C# P/Invoke) | cerca de 34 s |
+| **Rust nativo (16 hilos)** | **cerca de 6,4 s** |
+
+## Cómo funciona
+
+1. **Enumeración Win32** — `FindFirstFileExW` con `FIND_FIRST_EX_LARGE_FETCH`
+   devuelve el tamaño dentro de `WIN32_FIND_DATAW`.
+2. **Hilos** — una pila compartida de directorios es consumida por todos los
+   núcleos, con un contador de pendientes para terminar.
+3. **Reparse points** — las junctions y los symlinks se omiten para evitar
+   bucles.
+4. **Errores** — las rutas con acceso denegado se cuentan, nunca son fatales.
+
+## Requisitos
+
+- Windows 10 u 11 (x64).
+- Rust con el objetivo MSVC para compilar desde el código fuente.
+- Herramientas de compilación C++ de Visual Studio 2022 (para `vcvars64.bat`).
+
+## Primeros pasos
+
+Compila desde el código fuente:
+
+```bat
+build.bat
+```
+
+El binario se genera en `target\release\diskpeek.exe`.
+
+## Uso
+
+```bash
+# Tamaño total, carpetas de primer nivel más grandes y archivos más grandes
+diskpeek scan "C:\Users\me" --top 20
+
+# Archivos más grandes por encima de un tamaño mínimo
+diskpeek big "C:\Users\me" --min 1GB --top 40
+
+# Busca carpetas de caché por nombre y las mide
+diskpeek dirs "C:\Users\me" --names node_modules,venv --min 300MB
+```
+
+## Configuración
+
+| Flag | Aplica a | Descripción |
+| --- | --- | --- |
+| `--top N` | `scan`, `big` | Número de elementos a mostrar. |
+| `--min SIZE` | `big`, `dirs` | Tamaño mínimo, por ejemplo `200KB`, `50MB` o `1GB`. |
+| `--names LIST` | `dirs` | Nombres de carpetas separados por comas. |
+| `--case-sensitive` | `dirs` | Distingue mayúsculas de minúsculas al comparar nombres. |
+
+## Desarrollo
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+Genera un binario de release con `cargo build --release`.
+
+## Releases
+
+Las releases siguen Semantic Versioning y toman la versión de la última etiqueta
+`vX.Y.Z`. Las notas de release se generan a partir de Conventional Commits con
+`scripts/release-notes.mjs`, y el `diskpeek.exe` compilado se adjunta a la
+release.
+
+```bash
+gh workflow run release.yml -f bump=minor -f summary="..."
+```
+
+## Licencia
+
+Este proyecto está bajo la licencia MIT. Consulta el archivo
+[LICENSE](LICENSE) para más detalles.

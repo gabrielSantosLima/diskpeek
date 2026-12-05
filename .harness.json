@@ -1,0 +1,79 @@
+{
+  "harness": {
+    "version": 2,
+    "commit": "ce18f986734c1e1f6a451da72077cee419a6b20f"
+  },
+  "project": {
+    "name": "diskpeek",
+    "slug": "diskpeek",
+    "description": "diskpeek is a fast, native, multithreaded disk-usage scanner for Windows. It reports total size, the largest top-level folders and files, and locates cache directories such as node_modules and virtual environments to help users reclaim disk space.",
+    "type": "library",
+    "license": "MIT",
+    "owner": "gabrielSantosLima",
+    "repo": "gabrielSantosLima/diskpeek"
+  },
+  "git": {
+    "commitAutonomy": "commit-and-push-when-asked",
+    "defaultBranch": "main"
+  },
+  "quality": {
+    "checks": [
+      "cargo fmt --check",
+      "cargo clippy --all-targets -- -D warnings",
+      "cargo test"
+    ],
+    "ciDepth": "full",
+    "os": [
+      "windows-latest"
+    ]
+  },
+  "version": {
+    "source": "tags"
+  },
+  "release": {
+    "trigger": "workflow_dispatch",
+    "notesLanguage": "en",
+    "sections": [
+      "features",
+      "fixes",
+      "chores",
+      "other",
+      "known-issues"
+    ],
+    "attachArtifacts": true
+  },
+  "deploy": {
+    "target": "none",
+    "trigger": "manual",
+    "artifact": "target/release/diskpeek.exe"
+  },
+  "skills": [
+    "commit-and-push",
+    "release-summary",
+    "release-cut",
+    "add-skill"
+  ],
+  "skillsSource": {
+    "mode": "copy",
+    "path": ".agents"
+  },
+  "hygiene": {
+    "pullRequestTemplate": true,
+    "codeowners": true,
+    "codeownersOwner": "@gabrielSantosLima"
+  },
+  "ignore": [
+    "PLAN.md",
+    "NOTES.md",
+    ".env",
+    "*.log",
+    "target/"
+  ],
+  "build": {
+    "command": "cargo build --release",
+    "artifacts": [
+      "target/release/diskpeek.exe"
+    ],
+    "attachToRelease": true
+  }
+}

@@ -1,0 +1,122 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+  <img src="assets/logo.svg" alt="diskpeek" width="200" />
+</picture>
+
+# diskpeek
+
+Fast, native, multithreaded disk-usage scanner for Windows.
+
+[![CI](https://github.com/gabrielSantosLima/diskpeek/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielSantosLima/diskpeek/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/gabrielSantosLima/diskpeek?label=release)](https://github.com/gabrielSantosLima/diskpeek/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[English](README.md) | [Português (Brasil)](README.pt-BR.md) | [Español](README.es.md)
+
+</div>
+
+diskpeek is a fast, native, multithreaded disk-usage scanner for Windows. It
+reports total size, the largest top-level folders and files, and locates cache
+directories such as `node_modules` and virtual environments to help you reclaim
+disk space.
+
+Sizes are read straight from the directory entry via `FindFirstFileExW`
+(kernel32 FFI) — there is no per-file `stat` — and the walk is spread across
+threads, so scanning a full profile takes seconds.
+
+## Key features
+
+- **Native enumeration** — file sizes come from `WIN32_FIND_DATAW`, avoiding one
+  syscall per file.
+- **Multithreaded** — directories are consumed from a shared work queue by all
+  CPU cores.
+- **Three reports** — `scan` (totals plus the largest folders and files), `big`
+  (largest files) and `dirs` (cache folders by name).
+- **Safe by default** — skips reparse points such as OneDrive junctions and
+  counts access-denied errors instead of aborting.
+
+## Performance
+
+Measured on a 463 GB profile with about 1.8 million files on 16 threads:
+
+| Approach | Time |
+| --- | --- |
+| Rust with a per-file `stat` | about 209 s |
+| Native PowerShell (C# P/Invoke) | about 34 s |
+| **Native Rust (16 threads)** | **about 6.4 s** |
+
+## How it works
+
+1. **Win32 enumeration** — `FindFirstFileExW` with `FIND_FIRST_EX_LARGE_FETCH`
+   returns the size inside `WIN32_FIND_DATAW`.
+2. **Threads** — a shared stack of directories is drained by all cores, with a
+   pending counter for termination.
+3. **Reparse points** — junctions and symlinks are skipped so the walk cannot
+   loop.
+4. **Errors** — access-denied paths are counted, never fatal.
+
+## Requirements
+
+- Windows 10 or 11 (x64).
+- Rust with the MSVC target to build from source.
+- Visual Studio 2022 C++ build tools (for `vcvars64.bat`).
+
+## Getting started
+
+Build from source:
+
+```bat
+build.bat
+```
+
+The binary is written to `target\release\diskpeek.exe`.
+
+## Usage
+
+```bash
+# Total size, largest top-level folders and largest files
+diskpeek scan "C:\Users\me" --top 20
+
+# Largest files above a minimum size
+diskpeek big "C:\Users\me" --min 1GB --top 40
+
+# Find cache folders by name and measure them
+diskpeek dirs "C:\Users\me" --names node_modules,venv --min 300MB
+```
+
+## Configuration
+
+| Flag | Applies to | Description |
+| --- | --- | --- |
+| `--top N` | `scan`, `big` | Number of items to show. |
+| `--min SIZE` | `big`, `dirs` | Minimum size, for example `200KB`, `50MB` or `1GB`. |
+| `--names LIST` | `dirs` | Comma-separated folder names. |
+| `--case-sensitive` | `dirs` | Match names case-sensitively. |
+
+## Development
+
+```bash
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+Build a release binary with `cargo build --release`.
+
+## Releasing
+
+Releases follow Semantic Versioning and take their version from the latest
+`vX.Y.Z` tag. Release notes are generated from Conventional Commits by
+`scripts/release-notes.mjs`, and the built `diskpeek.exe` is attached to the
+release.
+
+```bash
+gh workflow run release.yml -f bump=minor -f summary="..."
+```
+
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file
+for details.

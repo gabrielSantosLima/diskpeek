@@ -1,0 +1,8 @@
+/target
+
+# Local-only files (harness)
+PLAN.md
+NOTES.md
+.env
+*.log
+target/
