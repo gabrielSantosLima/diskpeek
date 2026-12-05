@@ -1,7 +1,7 @@
 # CLI roadmap
 
-Status: planning. The interactive mode and file navigation are not implemented yet.
-The Windows installer and release packaging are implemented.
+Status: planning. Nothing from this roadmap is implemented yet. The Windows
+installer and release packaging described below are a planned approach.
 
 ## Decisions
 
@@ -10,7 +10,7 @@ The Windows installer and release packaging are implemented.
 - Interactive mode: running `diskpeek` with no arguments opens a TUI.
 - Safety: v1 is read-only (navigate and measure). No delete.
 
-## 1. Windows installation (chosen)
+## 1. Windows installation (chosen, planned)
 
 ### User-facing install
 
@@ -24,7 +24,7 @@ Modern Windows Terminal/PowerShell (7+) needs the explicit form:
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/gabrielSantosLima/diskpeek/main/install.ps1)))
 ```
 
-### What `install.ps1` does
+### What `install.ps1` will do
 
 1. Detects the architecture (only `AMD64` for now; `ARM64` later).
 2. Resolves the latest release (or `-Version <x.y.z>`).
@@ -44,7 +44,7 @@ irm https://raw.githubusercontent.com/gabrielSantosLima/diskpeek/main/uninstall.
 
 ### Release assets (build workflow)
 
-The Windows build job now produces and attaches:
+The Windows build job will produce and attach:
 
 - `diskpeek.exe`
 - `diskpeek-x86_64-pc-windows-msvc.zip` (exe + LICENSE + README)
@@ -106,7 +106,7 @@ or run `build.bat` and use `target\release\diskpeek.exe`.
 
 ## Phases
 
-1. Installer and release packaging (this change).
+1. Installer and release packaging (planned).
 2. TUI scaffold with `ratatui` (list + details + status).
 3. Filesystem navigation with lazy sizes.
 4. Scan integration, filtering and help.
