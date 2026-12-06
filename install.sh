@@ -2,7 +2,7 @@
 # Installs the diskpeek Linux release for x86_64.
 # Usage: curl -fsSL .../install.sh | sh
 #        VERSION=1.2.3 INSTALL_DIR="$HOME/bin" bash install.sh
-set -euo pipefail
+set -eu
 
 REPO="gabrielSantosLima/diskpeek"
 VERSION="${1:-${VERSION:-latest}}"
