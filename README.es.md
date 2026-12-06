@@ -7,7 +7,7 @@
 
 # diskpeek
 
-Escáner de uso de disco rápido, nativo y multihilo para Windows.
+Escáner de uso de disco rápido, nativo y multihilo para Windows y Linux.
 
 [![CI](https://github.com/gabrielSantosLima/diskpeek/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielSantosLima/diskpeek/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/gabrielSantosLima/diskpeek?label=release)](https://github.com/gabrielSantosLima/diskpeek/releases)
@@ -17,25 +17,27 @@ Escáner de uso de disco rápido, nativo y multihilo para Windows.
 
 </div>
 
-diskpeek es un escáner de uso de disco rápido, nativo y multihilo para Windows.
-Muestra el tamaño total, las carpetas y archivos más grandes de primer nivel y
-localiza carpetas de caché como `node_modules` y entornos virtuales para ayudarte
-a liberar espacio.
+diskpeek es un escáner de uso de disco rápido, nativo y multihilo para Windows y
+Linux. Muestra el tamaño total, las carpetas y archivos más grandes de primer
+nivel y localiza carpetas de caché como `node_modules` y entornos virtuales para
+ayudarte a liberar espacio.
 
-Los tamaños se leen directamente de la entrada del directorio mediante
-`FindFirstFileExW` (FFI de kernel32) — sin `stat` por archivo — y el recorrido se
-reparte entre hilos, así que analizar un perfil completo tarda segundos.
+En Windows, los tamaños se leen directamente de la entrada del directorio
+mediante `FindFirstFileExW` (FFI de kernel32) — sin `stat` por archivo. En Linux,
+el backend Unix usa `std::fs`. El recorrido se reparte entre hilos, así que
+analizar un perfil completo tarda segundos.
 
 ## Características principales
 
-- **Enumeración nativa** — los tamaños vienen de `WIN32_FIND_DATAW`, evitando una
-  llamada al sistema por archivo.
+- **Enumeración nativa** — en Windows, los tamaños vienen de `WIN32_FIND_DATAW`;
+  en Linux, el backend Unix usa `std::fs`.
 - **Multihilo** — los directorios se consumen de una cola compartida por todos
   los núcleos de la CPU.
 - **Tres informes** — `scan` (totales y las carpetas y archivos más grandes),
   `big` (archivos más grandes) y `dirs` (carpetas de caché por nombre).
 - **Seguro por defecto** — omite reparse points como las junctions de OneDrive y
-  cuenta los errores de acceso denegado en lugar de abortar.
+  otros sistemas de archivos, y cuenta los errores de acceso denegado en lugar
+  de abortar.
 
 ## Rendimiento
 
@@ -63,19 +65,21 @@ Reproduce con `bash scripts/bench-linux.sh`.
 
 ## Cómo funciona
 
-1. **Enumeración Win32** — `FindFirstFileExW` con `FIND_FIRST_EX_LARGE_FETCH`
-   devuelve el tamaño dentro de `WIN32_FIND_DATAW`.
+1. **Enumeración nativa** — en Windows, `FindFirstFileExW` con
+   `FIND_FIRST_EX_LARGE_FETCH` devuelve el tamaño dentro de `WIN32_FIND_DATAW`;
+   en Linux, el backend Unix usa `std::fs`.
 2. **Hilos** — una pila compartida de directorios es consumida por todos los
    núcleos, con un contador de pendientes para terminar.
 3. **Reparse points** — las junctions y los symlinks se omiten para evitar
    bucles.
 4. **Errores** — las rutas con acceso denegado se cuentan, nunca son fatales.
+5. **Montajes** — en Linux, los escaneos recursivos omiten otros sistemas de archivos (`st_dev`).
 
 ## Requisitos
 
-- Windows 10 u 11 (x64).
-- Rust con el objetivo MSVC para compilar desde el código fuente.
-- Herramientas de compilación C++ de Visual Studio 2022 (para `vcvars64.bat`).
+- Windows 10 u 11 (x64), o Linux x86_64 (glibc).
+- Rust con el objetivo MSVC para compilaciones en Windows, o GCC para Linux.
+- Herramientas de compilación C++ de Visual Studio 2022 para Windows.
 
 ## Instalación (Windows)
 
@@ -95,15 +99,33 @@ El instalador coloca `diskpeek.exe` en `%LOCALAPPDATA%\Programs\diskpeek` y aña
 esa carpeta al PATH del usuario. Ejecuta `uninstall.ps1` de la misma forma para
 quitarlo.
 
+## Instalación (Linux)
+
+Linux x86_64 con glibc:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/gabrielSantosLima/diskpeek/main/install.sh | sh
+```
+
+El instalador coloca `diskpeek` en `~/.local/bin` y muestra una pista de PATH.
+Define `INSTALL_DIR` para elegir otro directorio.
+
 ## Primeros pasos
 
-Compila desde el código fuente:
+Compila desde el código fuente en Windows:
 
 ```bat
 build.bat
 ```
 
-El binario se genera en `target\release\diskpeek.exe`.
+En Linux:
+
+```bash
+cargo build --release
+```
+
+El binario se genera en `target\release\diskpeek.exe` en Windows y
+`target/release/diskpeek` en Linux.
 
 ## Uso
 

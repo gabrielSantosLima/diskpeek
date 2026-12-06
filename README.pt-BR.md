@@ -7,7 +7,7 @@
 
 # diskpeek
 
-Scanner de uso de disco rápido, nativo e multithread para Windows.
+Scanner de uso de disco rápido, nativo e multithread para Windows e Linux.
 
 [![CI](https://github.com/gabrielSantosLima/diskpeek/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielSantosLima/diskpeek/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/gabrielSantosLima/diskpeek?label=release)](https://github.com/gabrielSantosLima/diskpeek/releases)
@@ -18,24 +18,25 @@ Scanner de uso de disco rápido, nativo e multithread para Windows.
 </div>
 
 O diskpeek é um scanner de uso de disco rápido, nativo e multithread para
-Windows. Ele mostra o tamanho total, as maiores pastas e arquivos de primeiro
-nível e localiza pastas de cache como `node_modules` e ambientes virtuais para
-ajudar você a liberar espaço.
+Windows e Linux. Ele mostra o tamanho total, as maiores pastas e arquivos de
+primeiro nível e localiza pastas de cache como `node_modules` e ambientes
+virtuais para ajudar você a liberar espaço.
 
-Os tamanhos são lidos direto da entrada do diretório via `FindFirstFileExW` (FFI
-do kernel32) — sem `stat` por arquivo — e a varredura é distribuída entre
-threads, então analisar um perfil inteiro leva segundos.
+No Windows, os tamanhos são lidos direto da entrada do diretório via
+`FindFirstFileExW` (FFI do kernel32) — sem `stat` por arquivo. No Linux, o backend
+Unix usa `std::fs`. A varredura é distribuída entre threads, então analisar um
+perfil inteiro leva segundos.
 
 ## Principais recursos
 
-- **Enumeração nativa** — os tamanhos vêm de `WIN32_FIND_DATAW`, evitando uma
-  chamada de sistema por arquivo.
+- **Enumeração nativa** — no Windows, os tamanhos vêm de `WIN32_FIND_DATAW`; no
+  Linux, o backend Unix usa `std::fs`.
 - **Multithread** — os diretórios são consumidos de uma fila compartilhada por
   todos os núcleos da CPU.
 - **Três relatórios** — `scan` (totais e as maiores pastas e arquivos), `big`
   (maiores arquivos) e `dirs` (pastas de cache por nome).
 - **Seguro por padrão** — ignora reparse points como junctions do OneDrive e
-  conta erros de acesso negado em vez de abortar.
+  outros filesystems, e conta erros de acesso negado em vez de abortar.
 
 ## Desempenho
 
@@ -63,18 +64,20 @@ Reproduza com `bash scripts/bench-linux.sh`.
 
 ## Como funciona
 
-1. **Enumeração Win32** — `FindFirstFileExW` com `FIND_FIRST_EX_LARGE_FETCH`
-   devolve o tamanho dentro de `WIN32_FIND_DATAW`.
+1. **Enumeração nativa** — no Windows, `FindFirstFileExW` com
+   `FIND_FIRST_EX_LARGE_FETCH` devolve o tamanho dentro de `WIN32_FIND_DATAW`; no
+   Linux, o backend Unix usa `std::fs`.
 2. **Threads** — uma pilha compartilhada de diretórios é consumida por todos os
    núcleos, com um contador de pendências para encerrar.
 3. **Reparse points** — junctions e symlinks são ignorados para evitar laços.
 4. **Erros** — caminhos com acesso negado são contados, nunca fatais.
+5. **Mounts** — no Linux, varreduras recursivas pulam outros filesystems (`st_dev`).
 
 ## Requisitos
 
-- Windows 10 ou 11 (x64).
-- Rust com o alvo MSVC para compilar do código-fonte.
-- Ferramentas de build C++ do Visual Studio 2022 (para o `vcvars64.bat`).
+- Windows 10 ou 11 (x64), ou Linux x86_64 (glibc).
+- Rust com o alvo MSVC para builds Windows, ou GCC para builds Linux.
+- Ferramentas de build C++ do Visual Studio 2022 para builds Windows.
 
 ## Instalação (Windows)
 
@@ -94,15 +97,33 @@ O instalador coloca o `diskpeek.exe` em `%LOCALAPPDATA%\Programs\diskpeek` e
 adiciona essa pasta ao PATH do usuário. Rode o `uninstall.ps1` da mesma forma
 para remover.
 
+## Instalação (Linux)
+
+Linux x86_64 com glibc:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/gabrielSantosLima/diskpeek/main/install.sh | sh
+```
+
+O instalador coloca o `diskpeek` em `~/.local/bin` e mostra uma dica de PATH.
+Defina `INSTALL_DIR` para escolher outro diretório.
+
 ## Começando
 
-Compile a partir do código-fonte:
+Compile a partir do código-fonte no Windows:
 
 ```bat
 build.bat
 ```
 
-O binário é gerado em `target\release\diskpeek.exe`.
+No Linux:
+
+```bash
+cargo build --release
+```
+
+O binário é gerado em `target\release\diskpeek.exe` no Windows e
+`target/release/diskpeek` no Linux.
 
 ## Uso
 

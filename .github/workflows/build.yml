@@ -21,8 +21,16 @@ permissions:
 
 jobs:
   build:
-    name: Build
-    runs-on: windows-latest
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
 
     steps:
       - name: Checkout
@@ -32,24 +40,16 @@ jobs:
           fetch-depth: 0
 
       - name: Sync crate version
-        shell: pwsh
-        run: |
-          $tag = "${{ inputs.tag }}"
-          if (-not $tag) {
-            Write-Host "No tag provided; keeping the Cargo.toml version."
-            exit 0
-          }
-          $version = $tag.TrimStart('v')
-          $content = Get-Content Cargo.toml -Raw
-          $content = [regex]::Replace($content, '(?m)^version = ".*"', 'version = "' + $version + '"')
-          Set-Content -Path Cargo.toml -Value $content -NoNewline
-          Write-Host "Set Cargo.toml version to $version"
+        env:
+          TAG: ${{ inputs.tag }}
+        run: node scripts/set-version.mjs
 
       - name: Build
         run: |
           cargo build --release
 
-      - name: Package release
+      - name: Package release (Windows)
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $name = "diskpeek-x86_64-pc-windows-msvc"
@@ -62,14 +62,39 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 -Path "target/$name.zip").Hash.ToLowerInvariant()
           Set-Content -Path "target/$name.zip.sha256" -Value "$hash  $name.zip" -Encoding Ascii
 
-      - name: Upload build artifact
+      - name: Package release (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="diskpeek-x86_64-unknown-linux-gnu"
+          stage="target/package/$name"
+          mkdir -p "$stage"
+          cp target/release/diskpeek "$stage/"
+          cp LICENSE README.md "$stage/"
+          tar -czf "target/$name.tar.gz" -C "$stage" .
+          (cd target && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+
+      - name: Upload build artifact (Windows)
+        if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: build-output
+          name: build-output-${{ matrix.target }}
           path: |
             target/release/diskpeek.exe
             target/diskpeek-x86_64-pc-windows-msvc.zip
             target/diskpeek-x86_64-pc-windows-msvc.zip.sha256
+          if-no-files-found: error
+
+      - name: Upload build artifact (Linux)
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output-${{ matrix.target }}
+          path: |
+            target/release/diskpeek
+            target/diskpeek-x86_64-unknown-linux-gnu.tar.gz
+            target/diskpeek-x86_64-unknown-linux-gnu.tar.gz.sha256
           if-no-files-found: error
 
       - name: Attach artifacts to the release
@@ -80,7 +105,11 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          files=("target/release/diskpeek.exe" "target/diskpeek-x86_64-pc-windows-msvc.zip" "target/diskpeek-x86_64-pc-windows-msvc.zip.sha256")
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            files=("target/release/diskpeek.exe" "target/diskpeek-x86_64-pc-windows-msvc.zip" "target/diskpeek-x86_64-pc-windows-msvc.zip.sha256")
+          else
+            files=("target/diskpeek-x86_64-unknown-linux-gnu.tar.gz" "target/diskpeek-x86_64-unknown-linux-gnu.tar.gz.sha256")
+          fi
           existing=()
           for file in "${files[@]}"; do
             if [ -e "$file" ]; then existing+=("$file"); fi

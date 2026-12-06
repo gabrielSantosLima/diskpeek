@@ -1,6 +1,6 @@
 # diskpeek
 
-diskpeek is a fast, native, multithreaded disk-usage scanner for Windows. It reports total size, the largest top-level folders and files, and locates cache directories such as node_modules and virtual environments to help users reclaim disk space.
+diskpeek is a fast, native, multithreaded disk-usage scanner for Windows and Linux. It reports total size, the largest top-level folders and files, and locates cache directories such as node_modules and virtual environments to help users reclaim disk space.
 
 ## Project type
 
