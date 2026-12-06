@@ -25,7 +25,8 @@ param(
     [int]$DirsMinMB = 300,
     [string]$Names = "node_modules,venv,.venv",
     [string]$Out = "",
-    [ValidateSet("all", "serial", "parallel")][string]$Tools = "all"
+    [string]$WizTree = $env:WIZTREE,
+    [ValidateSet("all", "serial", "parallel", "extra")][string]$Tools = "all"
 )
 
 $ErrorActionPreference = "Stop"
@@ -38,6 +39,15 @@ if (-not $Out) {
 }
 if (-not (Test-Path -LiteralPath $Binary)) {
     throw "diskpeek binary not found at $Binary. Build it first: cargo build --release"
+}
+if ($Tools -eq "extra") {
+    if (-not $WizTree) {
+        throw "Set WIZTREE to wiztree64.exe (portable WizTree) to measure the extra tools."
+    }
+    if (-not (Test-Path -LiteralPath $WizTree)) {
+        throw "WizTree not found at $WizTree"
+    }
+    $script:WizTree = (Resolve-Path -LiteralPath $WizTree).Path
 }
 
 $script:Binary = (Resolve-Path -LiteralPath $Binary).Path
@@ -61,6 +71,11 @@ switch ($Tools) {
     "parallel" {
         $toolDefs = @(
             @{ Name = "baseline_parallel"; Kind = "baseline"; Mode = "parallel" }
+        )
+    }
+    "extra" {
+        $toolDefs = @(
+            @{ Name = "wiztree"; Kind = "external" }
         )
     }
 }
@@ -106,6 +121,36 @@ function Invoke-Baseline {
     $sw.Stop()
 
     [pscustomobject]@{ Ms = $sw.Elapsed.TotalMilliseconds; Result = ($json | ConvertFrom-Json) }
+}
+
+function Invoke-WizTree {
+    param([string]$Path)
+
+    $csv = Join-Path ([System.IO.Path]::GetTempPath()) ("wiztree-bench-" + [guid]::NewGuid().ToString("N") + ".csv")
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $proc = Start-Process -FilePath $script:WizTree `
+        -ArgumentList @("`"$Path`"", "/export=`"$csv`"", "/admin=0", "/exportdrivecapacity=0") `
+        -Wait -PassThru -WindowStyle Hidden
+    $sw.Stop()
+
+    try {
+        if ($proc.ExitCode -ne 0) {
+            throw "WizTree exited with $($proc.ExitCode)"
+        }
+        # First line is the donation banner, second the header, third the root row.
+        $lines = Get-Content -LiteralPath $csv -TotalCount 3
+        $row = @($lines[1..2] | ConvertFrom-Csv)[0]
+        $props = @($row.PSObject.Properties)
+        $result = [ordered]@{
+            bytes   = [long]$props[1].Value
+            files   = [long]$props[5].Value
+            folders = [long]$props[6].Value
+        }
+    } finally {
+        Remove-Item -LiteralPath $csv -Force -ErrorAction SilentlyContinue
+    }
+
+    [pscustomobject]@{ Ms = $sw.Elapsed.TotalMilliseconds; Result = $result }
 }
 
 function Read-DiskpeekResult {
@@ -154,6 +199,9 @@ $measurements = [ordered]@{}
 
 foreach ($spec in $specs) {
     $name = $spec.Name
+    if ($Tools -eq "extra" -and $name -ne "scan") {
+        continue
+    }
     Write-Host "[$name] warmup"
 
     foreach ($tool in $toolDefs) {
@@ -162,6 +210,8 @@ foreach ($spec in $specs) {
             if ($name -eq "scan") {
                 $dataset = Read-DiskpeekResult -Name $name -Text $warm.Text
             }
+        } elseif ($tool.Kind -eq "external") {
+            Invoke-WizTree -Path $resolvedRoot | Out-Null
         } else {
             Invoke-Baseline -Name $name -MinMB $spec.MinMB -Mode $tool.Mode | Out-Null
         }
@@ -181,6 +231,9 @@ foreach ($spec in $specs) {
             if ($tool.Kind -eq "diskpeek") {
                 $run = Invoke-Diskpeek -Arguments $spec.Args
                 $result = Read-DiskpeekResult -Name $name -Text $run.Text
+            } elseif ($tool.Kind -eq "external") {
+                $run = Invoke-WizTree -Path $resolvedRoot
+                $result = $run.Result
             } else {
                 $run = Invoke-Baseline -Name $name -MinMB $spec.MinMB -Mode $tool.Mode
                 $result = $run.Result

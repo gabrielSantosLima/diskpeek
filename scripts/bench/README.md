@@ -56,6 +56,24 @@ bash scripts/bench/run-linux.sh
 ```
 
 Add `-Tools parallel` / `TOOLS=parallel` to measure only the parallel variant.
+`-Tools extra` / `TOOLS=extra` measures only the popular third-party tools
+below, merged into the existing JSON.
+
+## Popular third-party tools
+
+`extra` measures the most popular analyzer on each platform. Only `scan` is
+compared: it is the single report both tools expose non-interactively.
+
+| Platform | Tool | Command |
+| --- | --- | --- |
+| Windows | WizTree (portable) | `wiztree64.exe "<root>" /export="out.csv" /admin=0 /exportdrivecapacity=0` |
+| Linux | ncdu | `ncdu -0 -x -o out.json "<root>"` |
+
+Set `WIZTREE` (or `-WizTree`) to `wiztree64.exe`; install ncdu with
+`apt install ncdu`. WizTree runs without administrator rights in this harness,
+so it uses the standard directory walk instead of the NTFS MFT, and its time
+includes the CSV export. ncdu runs with its default single thread.
+
 Each runner writes `docs/benchmarks/results-<platform>.json` (ignored by git).
 Then regenerate the figures and the summary table:
 

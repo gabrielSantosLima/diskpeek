@@ -81,17 +81,17 @@ The parallel variant runs the same commands split across the top-level folders.
 <tbody>
 <tr><td colspan="5"><strong>scan</strong></td></tr>
 <tr><td>Windows</td><td>diskpeek</td><td><strong>323 ms (p95 344 ms)</strong></td><td><strong>323 ms (p95 344 ms)</strong></td><td>—</td></tr>
-<tr><td></td><td>PowerShell</td><td>9.7 s (p95 9.8 s)</td><td>2.4 s (p95 2.7 s)</td><td>30× / 7.6×</td></tr>
+<tr><td></td><td>PowerShell</td><td>9.68 s (p95 9.78 s)</td><td>2.45 s (p95 2.69 s)</td><td>30× / 7.6×</td></tr>
 <tr><td>Linux (WSL2)</td><td>diskpeek</td><td><strong>33.3 s (p95 34.4 s)</strong></td><td><strong>33.3 s (p95 34.4 s)</strong></td><td>—</td></tr>
 <tr><td></td><td>find/du</td><td>2m (p95 2m 4s)</td><td>1m 59s (p95 2m)</td><td>3.6× / 3.6×</td></tr>
 <tr><td colspan="5"><strong>big</strong></td></tr>
 <tr><td>Windows</td><td>diskpeek</td><td><strong>332 ms (p95 345 ms)</strong></td><td><strong>332 ms (p95 345 ms)</strong></td><td>—</td></tr>
-<tr><td></td><td>PowerShell</td><td>9.5 s (p95 9.5 s)</td><td>2.5 s (p95 2.5 s)</td><td>29× / 7.4×</td></tr>
+<tr><td></td><td>PowerShell</td><td>9.49 s (p95 9.50 s)</td><td>2.46 s (p95 2.52 s)</td><td>29× / 7.4×</td></tr>
 <tr><td>Linux (WSL2)</td><td>diskpeek</td><td><strong>32.1 s (p95 35 s)</strong></td><td><strong>32.1 s (p95 35 s)</strong></td><td>—</td></tr>
 <tr><td></td><td>find/du</td><td>2m (p95 2m 1s)</td><td>1m 57s (p95 2m 1s)</td><td>3.7× / 3.6×</td></tr>
 <tr><td colspan="5"><strong>dirs</strong></td></tr>
 <tr><td>Windows</td><td>diskpeek</td><td><strong>573 ms (p95 648 ms)</strong></td><td><strong>573 ms (p95 648 ms)</strong></td><td>—</td></tr>
-<tr><td></td><td>PowerShell</td><td>11.7 s (p95 11.9 s)</td><td>5 s (p95 5.7 s)</td><td>20× / 8.7×</td></tr>
+<tr><td></td><td>PowerShell</td><td>11.7 s (p95 11.9 s)</td><td>4.96 s (p95 5.67 s)</td><td>20× / 8.7×</td></tr>
 <tr><td>Linux (WSL2)</td><td>diskpeek</td><td>1m 24s (p95 1m 28s)</td><td>1m 24s (p95 1m 28s)</td><td>—</td></tr>
 <tr><td></td><td>find/du</td><td><strong>1m 21s (p95 1m 25s)</strong></td><td><strong>1m 18s (p95 1m 22s)</strong></td><td>≈ 0.96× / ≈ 0.93×</td></tr>
 </tbody>
@@ -102,6 +102,23 @@ filesystem, so the Linux rows measure diskpeek on NTFS from inside WSL rather
 than native ext4 I/O. That also caps the Linux parallel baseline: `xargs -P`
 barely helps because drvfs, not the CPU, is the limit. On that mount `dirs` is
 roughly on par with the native tools (slightly behind).
+
+The most popular analyzer on each platform, measured on the same tree with the
+same protocol (`scan` only):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-tools-dark.svg">
+  <img src="assets/benchmark-tools.svg" alt="scan time: diskpeek versus WizTree (no admin) on Windows and ncdu on Linux (WSL2), log scale" width="760">
+</picture>
+
+| Platform | Tool | diskpeek | tool | Ratio |
+| --- | --- | --- | --- | --- |
+| Windows | WizTree | 323 ms (p95 344 ms) | 2.01 s (p95 2.03 s) | 6.2× |
+| Linux (WSL2) | ncdu | 33.3 s (p95 34.4 s) | 1m 56s (p95 1m 59s) | 3.5× |
+
+WizTree runs without administrator rights, so it uses the standard directory
+walk instead of the NTFS MFT, and its time includes the CSV export; with admin
+rights the MFT scan is much faster. ncdu runs with its default single thread.
 
 Reproduce with `powershell -ExecutionPolicy Bypass -File scripts/bench/run-windows.ps1`
 and `bash scripts/bench/run-linux.sh`; see `scripts/bench/README.md`.

@@ -41,6 +41,7 @@ function stats(samples) {
 
 function formatMs(ms) {
   if (ms < 1000) return `${Math.round(ms)} ms`;
+  if (ms < 10000) return `${(ms / 1000).toFixed(2)} s`;
   if (ms < 60000) return `${(ms / 1000).toFixed(1).replace(/\.0$/, "")} s`;
   const minutes = Math.floor(ms / 60000);
   const seconds = Math.round((ms % 60000) / 1000);
@@ -108,7 +109,7 @@ const theme = (dark) =>
     : {
         bg: "#ffffff",
         text: "#11131a",
-        muted: "#5b6172",
+        muted: "#4f5767",
         grid: "#dfe3ec",
         connector: "#9aa2b4",
         accent: "#2a4bd7",
@@ -132,7 +133,7 @@ for (const command of commands) {
     const entry = sources[platform].commands[command];
     const diskpeek = stats(entry.tools.diskpeek.samplesMs);
     const baselineTools = Object.keys(entry.tools)
-      .filter((tool) => tool !== "diskpeek")
+      .filter((tool) => entry.tools[tool].kind === "baseline")
       .sort((a, b) => (a === "baseline_parallel" ? 1 : 0) - (b === "baseline_parallel" ? 1 : 0));
     for (const tool of baselineTools) {
       rows.push({
@@ -150,6 +151,23 @@ for (const command of commands) {
 const perCommand = {};
 for (const command of commands) {
   perCommand[command] = rows.filter((row) => row.command === command);
+}
+
+const externalRows = [];
+for (const command of commands) {
+  for (const platform of platforms) {
+    const entry = sources[platform].commands[command];
+    for (const [tool, data] of Object.entries(entry.tools)) {
+      if (data.kind !== "external") continue;
+      externalRows.push({
+        command,
+        platform,
+        tool,
+        diskpeek: stats(entry.tools.diskpeek.samplesMs),
+        external: stats(data.samplesMs),
+      });
+    }
+  }
 }
 
 const allValues = rows.flatMap((row) => [row.diskpeek.median, row.baseline.median]);
@@ -220,7 +238,7 @@ function render(command, dark) {
   );
   parts.push(
     `<text x="${valueX}" y="${legendY}" font-family="${font}" font-size="11" fill="${colors.muted}">diskpeek → baseline</text>`,
-    `<text x="${speedX}" y="${legendY}" font-family="${font}" font-size="11" fill="${colors.muted}" text-anchor="end">ratio</text>`,
+    `<text x="${speedX}" y="${legendY}" font-family="${font}" font-size="11" fill="${colors.muted}" text-anchor="end">× slower</text>`,
   );
 
   // Vertical grid and tick labels.
@@ -229,10 +247,10 @@ function render(command, dark) {
   let lastLabelX = -Infinity;
   for (const tick of ticks) {
     const x = scale(tick);
-    parts.push(
-      `<line x1="${x.toFixed(1)}" y1="${gridTop}" x2="${x.toFixed(1)}" y2="${gridBottom}" stroke="${colors.grid}" stroke-width="1"/>`,
-    );
     if (x - lastLabelX >= 54) {
+      parts.push(
+        `<line x1="${x.toFixed(1)}" y1="${gridTop}" x2="${x.toFixed(1)}" y2="${gridBottom}" stroke="${colors.grid}" stroke-width="1"/>`,
+      );
       parts.push(
         `<text x="${x.toFixed(1)}" y="${height - 62}" font-family="${font}" font-size="12" fill="${colors.muted}" text-anchor="middle" font-variant-numeric="tabular-nums">${escape(formatTick(tick))}</text>`,
       );
@@ -292,7 +310,7 @@ function render(command, dark) {
   const runs = runLabel();
   parts.push(
     `<text x="${labelX}" y="${height - 36}" font-family="${font}" font-size="12.5" fill="${colors.muted}" font-variant-numeric="tabular-nums">${escape(
-      `${formatBytes(dataset.bytes)} · ${dataset.files.toLocaleString("en-US")} files · ${dataset.folders.toLocaleString("en-US")} folders`,
+      `same tree · ${formatBytes(dataset.bytes)} · ${dataset.files.toLocaleString("en-US")} files · ${dataset.folders.toLocaleString("en-US")} folders`,
     )}</text>`,
   );
   parts.push(
@@ -312,6 +330,173 @@ for (const command of commands) {
     writeFileSync(path, render(command, dark));
     console.log(`wrote ${path}`);
   }
+}
+
+const toolLabels = { wiztree: "WizTree", ncdu: "ncdu" };
+
+function renderTools(dark) {
+  const colors = theme(dark);
+  const toolRows = externalRows.filter((row) => row.command === "scan");
+  if (!toolRows.length) return null;
+
+  const values = toolRows.flatMap((row) => [row.diskpeek.median, row.external.median]);
+  const domain = niceTicks(Math.min(...values), Math.max(...values));
+  const localScale = (value) =>
+    plotLeft +
+    ((Math.log10(value) - Math.log10(domain.low)) /
+      (Math.log10(domain.high) - Math.log10(domain.low))) *
+      (plotRight - plotLeft);
+
+  const gridBottom = top + toolRows.length * rowHeight - 14;
+  const tickY = gridBottom + 18;
+  const noteY = tickY + 22;
+  const datasetY = noteY + 20;
+  const hostY = datasetY + 18;
+  const height = hostY + 12;
+  const parts = [];
+  parts.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="scan time: diskpeek versus popular third-party analyzers, log scale, lower is better">`,
+  );
+  parts.push(`<rect width="${width}" height="${height}" fill="${colors.bg}"/>`);
+  parts.push(
+    `<text x="${labelX}" y="34" font-family="${font}" font-size="19" font-weight="700" fill="${colors.text}">scan — diskpeek vs popular tools</text>`,
+  );
+  parts.push(
+    `<text x="${labelX}" y="56" font-family="${font}" font-size="12.5" fill="${colors.muted}">same tree · median of ${sources.windows.protocol.runs} runs · log scale</text>`,
+  );
+
+  parts.push(`<circle cx="${labelX + 5}" cy="76" r="6" fill="${colors.accent}"/>`);
+  parts.push(
+    `<text x="${labelX + 18}" y="80" font-family="${font}" font-size="13" fill="${colors.text}">diskpeek</text>`,
+  );
+  parts.push(
+    `<circle cx="${labelX + 110}" cy="76" r="6" fill="${colors.bg}" stroke="${colors.baseline}" stroke-width="2.5"/>`,
+  );
+  parts.push(
+    `<text x="${labelX + 124}" y="80" font-family="${font}" font-size="13" fill="${colors.text}">analyzer</text>`,
+  );
+  parts.push(
+    `<text x="650" y="80" font-family="${font}" font-size="11" fill="${colors.muted}" text-anchor="end">diskpeek → tool</text>`,
+  );
+  parts.push(
+    `<text x="${speedX}" y="80" font-family="${font}" font-size="11" fill="${colors.muted}" text-anchor="end">× slower</text>`,
+  );
+
+  let lastLabelX = -Infinity;
+  for (const tick of domain.ticks) {
+    const x = localScale(tick);
+    if (x - lastLabelX >= 54) {
+      parts.push(
+        `<line x1="${x.toFixed(1)}" y1="${top - 2}" x2="${x.toFixed(1)}" y2="${gridBottom}" stroke="${colors.grid}" stroke-width="1"/>`,
+      );
+      parts.push(
+        `<text x="${x.toFixed(1)}" y="${tickY}" font-family="${font}" font-size="12" fill="${colors.muted}" text-anchor="middle" font-variant-numeric="tabular-nums">${escape(formatTick(tick))}</text>`,
+      );
+      lastLabelX = x;
+    }
+  }
+
+  toolRows.forEach((row, index) => {
+    const y = top + index * rowHeight;
+    const center = y + 12;
+    const dpX = localScale(row.diskpeek.median);
+    const toolX = localScale(row.external.median);
+    const ratio = row.external.median / row.diskpeek.median;
+    const toolLabel = toolLabels[row.tool] ?? row.tool;
+    const caveat = row.tool === "wiztree" ? " †" : row.tool === "ncdu" ? " ‡" : "";
+    const label = `${platformLabels[row.platform]} · ${toolLabel}${caveat}`;
+
+    parts.push(
+      `<text x="${labelX}" y="${center + 5}" font-family="${font}" font-size="12.5" font-weight="600" fill="${colors.text}">${escape(label)}</text>`,
+    );
+    const dpMinX = localScale(row.diskpeek.min);
+    const dpMaxX = localScale(row.diskpeek.max);
+    const toolMinX = localScale(row.external.min);
+    const toolMaxX = localScale(row.external.max);
+    for (const [lo, hi] of [
+      [dpMinX, dpMaxX],
+      [toolMinX, toolMaxX],
+    ]) {
+      parts.push(
+        `<line x1="${lo.toFixed(1)}" y1="${center + 4}" x2="${hi.toFixed(1)}" y2="${center + 4}" stroke="${colors.baseline}" stroke-width="1"/>`,
+        `<line x1="${lo.toFixed(1)}" y1="${center + 1}" x2="${lo.toFixed(1)}" y2="${center + 7}" stroke="${colors.baseline}" stroke-width="1"/>`,
+        `<line x1="${hi.toFixed(1)}" y1="${center + 1}" x2="${hi.toFixed(1)}" y2="${center + 7}" stroke="${colors.baseline}" stroke-width="1"/>`,
+      );
+    }
+    parts.push(
+      `<line x1="${Math.min(dpX, toolX).toFixed(1)}" y1="${center}" x2="${Math.max(dpX, toolX).toFixed(1)}" y2="${center}" stroke="${colors.connector}" stroke-width="3" stroke-linecap="round"/>`,
+    );
+    parts.push(`<circle cx="${dpX.toFixed(1)}" cy="${center}" r="7.5" fill="${colors.accent}"/>`);
+    parts.push(
+      `<circle cx="${toolX.toFixed(1)}" cy="${center}" r="6.5" fill="${colors.bg}" stroke="${colors.baseline}" stroke-width="2.5"/>`,
+    );
+    const toolSpread = row.external.max / row.external.min;
+    const span = (a, b) =>
+      a >= 1000 && b >= 1000
+        ? `${(a / 1000).toFixed(1)}–${(b / 1000).toFixed(1)} s`
+        : `${Math.round(a)}–${Math.round(b)} ms`;
+    const toolText = toolSpread > 1.2
+      ? span(row.external.min, row.external.max)
+      : formatMs(row.external.median);
+    parts.push(
+      `<text x="650" y="${center + 5}" font-family="${font}" font-size="13" fill="${colors.text}" text-anchor="end" font-variant-numeric="tabular-nums">${escape(
+        `${formatMs(row.diskpeek.median)} → ${toolText}`,
+      )}</text>`,
+    );
+    const spread = row.external.max / row.external.min;
+    const ratioLabel = spread > 1.2
+      ? `${formatRatio(row.external.min / row.diskpeek.median).replace("×", "")}–${formatRatio(
+          row.external.max / row.diskpeek.median,
+        )}`
+      : formatRatio(ratio);
+    parts.push(
+      `<text x="${speedX}" y="${center + 5}" font-family="${font}" font-size="13.5" font-weight="700" fill="${colors.text}" text-anchor="end" font-variant-numeric="tabular-nums">${ratioLabel.replace("×", "")}</text>`,
+    );
+  });
+
+  const dataset = sources.windows.dataset;
+  parts.push(
+    `<text x="${labelX}" y="${noteY}" font-family="${font}" font-size="11.5" fill="${colors.muted}">† no admin, no MFT · ‡ single thread · whisker = min–max (WizTree)</text>`,
+  );
+  parts.push(
+    `<text x="${labelX}" y="${datasetY}" font-family="${font}" font-size="12.5" fill="${colors.muted}" font-variant-numeric="tabular-nums">${escape(
+      `same tree · ${formatBytes(dataset.bytes)} · ${dataset.files.toLocaleString("en-US")} files · ${dataset.folders.toLocaleString("en-US")} folders`,
+    )}</text>`,
+  );
+  parts.push(
+    `<text x="${labelX}" y="${hostY}" font-family="${font}" font-size="12.5" fill="${colors.muted}">${escape(
+      `${sources.windows.host.cpu} · ${sources.windows.host.cores} threads`,
+    )}</text>`,
+  );
+  parts.push("</svg>");
+  return `${parts.join("\n")}\n`;
+}
+
+for (const dark of [false, true]) {
+  const svg = renderTools(dark);
+  if (!svg) break;
+  const path = join(outAssets, `benchmark-tools${dark ? "-dark" : ""}.svg`);
+  writeFileSync(path, svg);
+  console.log(`wrote ${path}`);
+}
+
+if (externalRows.length) {
+  const toolRows = externalRows.filter((row) => row.command === "scan");
+  const lines = [
+    "| Platform | Tool | diskpeek | tool | Ratio |",
+    "| --- | --- | --- | --- | --- |",
+    ...toolRows.map((row) => {
+      const ratio = row.external.median / row.diskpeek.median;
+      return `| ${platformLabels[row.platform]} | ${toolLabels[row.tool] ?? row.tool} | ${formatMs(
+        row.diskpeek.median,
+      )} (p95 ${formatMs(row.diskpeek.p95)}) | ${formatMs(row.external.median)} (p95 ${formatMs(
+        row.external.p95,
+      )}) | ${formatRatio(ratio)} |`;
+    }),
+    "",
+  ];
+  writeFileSync(join(outDocs, "summary-tools.md"), lines.join("\n"));
+  console.log(`wrote ${join(outDocs, "summary-tools.md")}`);
 }
 
 function ratioText(row) {

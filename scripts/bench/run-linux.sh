@@ -14,6 +14,7 @@
 #   all       diskpeek + serial baseline + parallel baseline (default)
 #   serial    diskpeek + serial baseline
 #   parallel  parallel baseline only, merged into the existing JSON
+#   extra     popular third-party tools only (ncdu), merged into the existing JSON
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,8 +34,9 @@ case "$tools_mode" in
     all) tools=(diskpeek baseline baseline_parallel) ;;
     serial) tools=(diskpeek baseline) ;;
     parallel) tools=(baseline_parallel) ;;
+    extra) tools=(ncdu) ;;
     *)
-        echo "invalid TOOLS: $tools_mode (use all, serial or parallel)" >&2
+        echo "invalid TOOLS: $tools_mode (use all, serial, parallel or extra)" >&2
         exit 2
         ;;
 esac
@@ -47,6 +49,11 @@ fi
 
 if [ ! -d "$root" ]; then
     echo "root not found: $root" >&2
+    exit 1
+fi
+
+if [[ " ${tools[*]} " == *" ncdu "* ]] && ! command -v ncdu >/dev/null 2>&1; then
+    echo "ncdu is not installed. Install it first: apt install ncdu" >&2
     exit 1
 fi
 
@@ -85,6 +92,18 @@ run_baseline() {
     last_json="$(bash "$script_dir/baseline-linux.sh" "$1" "$root" "$2" "$names" "$mode")"
     end="$(now_ms)"
     last_ms=$((end - start))
+}
+
+run_ncdu() {
+    local start end export="$work/ncdu.json"
+    start="$(now_ms)"
+    if ! ncdu -0 -x -o "$export" "$root" >/dev/null 2>&1; then
+        echo "ncdu failed on $root" >&2
+        exit 1
+    fi
+    end="$(now_ms)"
+    last_ms=$((end - start))
+    last_json="$(python3 "$script_dir/parse-ncdu.py" "$export")"
 }
 
 dp_field() {
@@ -133,6 +152,11 @@ measure_tool() {
             result="$(tr -d '\n' <<<"$last_json")"
             kind=baseline
             ;;
+        ncdu)
+            run_ncdu
+            result="$(tr -d '\n' <<<"$last_json")"
+            kind=external
+            ;;
     esac
     record "$cmd" "$tool" "$kind" "$last_ms" "$result"
 }
@@ -144,6 +168,9 @@ echo "protocol: $warmup warmup + $runs runs per tool"
 echo ""
 
 for cmd in scan big dirs; do
+    if [ "$tools_mode" = "extra" ] && [ "$cmd" != "scan" ]; then
+        continue
+    fi
     case "$cmd" in
         scan) args=(scan "$root" --top 0); min_mb=0 ;;
         big) args=(big "$root" --min "${big_min}MB" --top 0); min_mb="$big_min" ;;
