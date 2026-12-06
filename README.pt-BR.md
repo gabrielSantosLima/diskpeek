@@ -81,20 +81,20 @@ A variante paralela executa os mesmos comandos divididos pelas pastas de topo.
 </thead>
 <tbody>
 <tr><td colspan="5"><strong>scan</strong></td></tr>
-<tr><td>Windows</td><td>diskpeek</td><td>323 ms (p95 344 ms)</td><td>323 ms (p95 344 ms)</td><td>—</td></tr>
+<tr><td>Windows</td><td>diskpeek</td><td><strong>323 ms (p95 344 ms)</strong></td><td><strong>323 ms (p95 344 ms)</strong></td><td>—</td></tr>
 <tr><td></td><td>PowerShell</td><td>9,7 s (p95 9,8 s)</td><td>2,4 s (p95 2,7 s)</td><td>30× / 7,6×</td></tr>
-<tr><td>Linux (WSL2)</td><td>diskpeek</td><td>33,3 s (p95 34,4 s)</td><td>33,3 s (p95 34,4 s)</td><td>—</td></tr>
+<tr><td>Linux (WSL2)</td><td>diskpeek</td><td><strong>33,3 s (p95 34,4 s)</strong></td><td><strong>33,3 s (p95 34,4 s)</strong></td><td>—</td></tr>
 <tr><td></td><td>find/du</td><td>2m (p95 2m 4s)</td><td>1m 59s (p95 2m)</td><td>3,6× / 3,6×</td></tr>
 <tr><td colspan="5"><strong>big</strong></td></tr>
-<tr><td>Windows</td><td>diskpeek</td><td>332 ms (p95 345 ms)</td><td>332 ms (p95 345 ms)</td><td>—</td></tr>
+<tr><td>Windows</td><td>diskpeek</td><td><strong>332 ms (p95 345 ms)</strong></td><td><strong>332 ms (p95 345 ms)</strong></td><td>—</td></tr>
 <tr><td></td><td>PowerShell</td><td>9,5 s (p95 9,5 s)</td><td>2,5 s (p95 2,5 s)</td><td>29× / 7,4×</td></tr>
-<tr><td>Linux (WSL2)</td><td>diskpeek</td><td>32,1 s (p95 35 s)</td><td>32,1 s (p95 35 s)</td><td>—</td></tr>
+<tr><td>Linux (WSL2)</td><td>diskpeek</td><td><strong>32,1 s (p95 35 s)</strong></td><td><strong>32,1 s (p95 35 s)</strong></td><td>—</td></tr>
 <tr><td></td><td>find/du</td><td>2m (p95 2m 1s)</td><td>1m 57s (p95 2m 1s)</td><td>3,7× / 3,6×</td></tr>
 <tr><td colspan="5"><strong>dirs</strong></td></tr>
-<tr><td>Windows</td><td>diskpeek</td><td>573 ms (p95 648 ms)</td><td>573 ms (p95 648 ms)</td><td>—</td></tr>
+<tr><td>Windows</td><td>diskpeek</td><td><strong>573 ms (p95 648 ms)</strong></td><td><strong>573 ms (p95 648 ms)</strong></td><td>—</td></tr>
 <tr><td></td><td>PowerShell</td><td>11,7 s (p95 11,9 s)</td><td>5 s (p95 5,7 s)</td><td>20× / 8,7×</td></tr>
 <tr><td>Linux (WSL2)</td><td>diskpeek</td><td>1m 24s (p95 1m 28s)</td><td>1m 24s (p95 1m 28s)</td><td>—</td></tr>
-<tr><td></td><td>find/du</td><td>1m 21s (p95 1m 25s)</td><td>1m 18s (p95 1m 22s)</td><td>≈ 0,96× / ≈ 0,93×</td></tr>
+<tr><td></td><td>find/du</td><td><strong>1m 21s (p95 1m 25s)</strong></td><td><strong>1m 18s (p95 1m 22s)</strong></td><td>≈ 0,96× / ≈ 0,93×</td></tr>
 </tbody>
 </table>
 

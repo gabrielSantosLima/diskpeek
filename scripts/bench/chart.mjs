@@ -343,17 +343,23 @@ for (const command of commands) {
       (row) => row.command === command && row.platform === platform && row.variant === "parallel",
     );
     const diskpeek = serial?.diskpeek ?? parallel?.diskpeek;
+    const bold = (text, flag) => (flag ? `<strong>${text}</strong>` : text);
+    const dpWinsSerial = serial ? diskpeek.median <= serial.baseline.median : false;
+    const dpWinsParallel = parallel ? diskpeek.median <= parallel.baseline.median : false;
     lines.push(
-      `<tr><td>${platformLabels[platform]}</td><td>diskpeek</td><td>${timeCell(
-        diskpeek,
-      )}</td><td>${timeCell(diskpeek)}</td><td>—</td></tr>`,
+      `<tr><td>${platformLabels[platform]}</td><td>diskpeek</td><td>${bold(
+        timeCell(diskpeek),
+        dpWinsSerial,
+      )}</td><td>${bold(timeCell(diskpeek), dpWinsParallel)}</td><td>—</td></tr>`,
     );
     lines.push(
-      `<tr><td></td><td>${baselineNames[platform]}</td><td>${timeCell(
-        serial?.baseline,
-      )}</td><td>${timeCell(parallel?.baseline)}</td><td>${ratioText(serial)} / ${ratioText(
-        parallel,
-      )}</td></tr>`,
+      `<tr><td></td><td>${baselineNames[platform]}</td><td>${bold(
+        timeCell(serial?.baseline),
+        !dpWinsSerial && Boolean(serial),
+      )}</td><td>${bold(
+        timeCell(parallel?.baseline),
+        !dpWinsParallel && Boolean(parallel),
+      )}</td><td>${ratioText(serial)} / ${ratioText(parallel)}</td></tr>`,
     );
   }
 }
