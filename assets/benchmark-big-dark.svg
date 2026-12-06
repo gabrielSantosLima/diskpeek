@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="394" viewBox="0 0 760 394" role="img" aria-label="big — files at or above 500 MB on Windows and Linux (WSL2): diskpeek versus the native baseline, log scale, lower is better">
+<rect width="760" height="394" fill="#0d1117"/>
+<text x="24" y="34" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="19" font-weight="700" fill="#eef1f7">big — files at or above 500 MB</text>
+<text x="24" y="56" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" fill="#9aa2b4">same tree on both platforms · lower is better · log scale</text>
+<circle cx="29" cy="76" r="6" fill="#7c9cff"/>
+<text x="42" y="80" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#eef1f7">diskpeek</text>
+<circle cx="134" cy="76" r="6" fill="#0d1117" stroke="#7d8798" stroke-width="2.5"/>
+<text x="148" y="80" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" fill="#eef1f7">native baseline</text>
+<text x="566" y="80" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" fill="#9aa2b4">diskpeek → baseline</text>
+<text x="736" y="80" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" fill="#9aa2b4" text-anchor="end">ratio</text>
+<line x1="196.0" y1="98" x2="196.0" y2="318" stroke="#333b4d" stroke-width="1"/>
+<text x="196.0" y="332" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#9aa2b4" text-anchor="middle" font-variant-numeric="tabular-nums">0.2s</text>
+<line x1="243.0" y1="98" x2="243.0" y2="318" stroke="#333b4d" stroke-width="1"/>
+<line x1="278.6" y1="98" x2="278.6" y2="318" stroke="#333b4d" stroke-width="1"/>
+<text x="278.6" y="332" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#9aa2b4" text-anchor="middle" font-variant-numeric="tabular-nums">1s</text>
+<line x1="314.2" y1="98" x2="314.2" y2="318" stroke="#333b4d" stroke-width="1"/>
+<line x1="361.3" y1="98" x2="361.3" y2="318" stroke="#333b4d" stroke-width="1"/>
+<text x="361.3" y="332" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#9aa2b4" text-anchor="middle" font-variant-numeric="tabular-nums">5s</text>
+<line x1="396.8" y1="98" x2="396.8" y2="318" stroke="#333b4d" stroke-width="1"/>
+<line x1="432.4" y1="98" x2="432.4" y2="318" stroke="#333b4d" stroke-width="1"/>
+<text x="432.4" y="332" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#9aa2b4" text-anchor="middle" font-variant-numeric="tabular-nums">20s</text>
+<line x1="479.5" y1="98" x2="479.5" y2="318" stroke="#333b4d" stroke-width="1"/>
+<line x1="515.1" y1="98" x2="515.1" y2="318" stroke="#333b4d" stroke-width="1"/>
+<text x="515.1" y="332" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" fill="#9aa2b4" text-anchor="middle" font-variant-numeric="tabular-nums">100s</text>
+<text x="24" y="117" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600" fill="#eef1f7">Windows · serial</text>
+<line x1="222.1" y1="112" x2="394.1" y2="112" stroke="#3a4356" stroke-width="3" stroke-linecap="round"/>
+<circle cx="222.1" cy="112" r="7.5" fill="#7c9cff"/>
+<circle cx="394.1" cy="112" r="6.5" fill="#0d1117" stroke="#7d8798" stroke-width="2.5"/>
+<text x="566" y="117" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" fill="#eef1f7" font-variant-numeric="tabular-nums">332 ms → 9.5 s</text>
+<text x="736" y="117" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.5" font-weight="700" fill="#eef1f7" text-anchor="end" font-variant-numeric="tabular-nums">29×</text>
+<text x="24" y="163" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600" fill="#eef1f7">Windows · parallel</text>
+<line x1="222.1" y1="158" x2="324.9" y2="158" stroke="#3a4356" stroke-width="3" stroke-linecap="round"/>
+<circle cx="222.1" cy="158" r="7.5" fill="#7c9cff"/>
+<circle cx="324.9" cy="158" r="6.5" fill="#0d1117" stroke="#7d8798" stroke-width="2.5"/>
+<text x="566" y="163" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" fill="#eef1f7" font-variant-numeric="tabular-nums">332 ms → 2.5 s</text>
+<text x="736" y="163" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.5" font-weight="700" fill="#eef1f7" text-anchor="end" font-variant-numeric="tabular-nums">7.4×</text>
+<text x="24" y="257" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600" fill="#eef1f7">Linux (WSL2) · serial</text>
+<line x1="456.7" y1="252" x2="524.4" y2="252" stroke="#3a4356" stroke-width="3" stroke-linecap="round"/>
+<circle cx="456.7" cy="252" r="7.5" fill="#7c9cff"/>
+<circle cx="524.4" cy="252" r="6.5" fill="#0d1117" stroke="#7d8798" stroke-width="2.5"/>
+<text x="566" y="257" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" fill="#eef1f7" font-variant-numeric="tabular-nums">32.1 s → 2m</text>
+<text x="736" y="257" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.5" font-weight="700" fill="#eef1f7" text-anchor="end" font-variant-numeric="tabular-nums">3.7×</text>
+<text x="24" y="303" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600" fill="#eef1f7">Linux (WSL2) · parallel</text>
+<line x1="456.7" y1="298" x2="523.2" y2="298" stroke="#3a4356" stroke-width="3" stroke-linecap="round"/>
+<circle cx="456.7" cy="298" r="7.5" fill="#7c9cff"/>
+<circle cx="523.2" cy="298" r="6.5" fill="#0d1117" stroke="#7d8798" stroke-width="2.5"/>
+<text x="566" y="303" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" fill="#eef1f7" font-variant-numeric="tabular-nums">32.1 s → 1m 57s</text>
+<text x="736" y="303" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13.5" font-weight="700" fill="#eef1f7" text-anchor="end" font-variant-numeric="tabular-nums">3.6×</text>
+<text x="24" y="358" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" fill="#9aa2b4" font-variant-numeric="tabular-nums">28.4 GB · 90,911 files · 18,327 folders</text>
+<text x="24" y="378" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" fill="#9aa2b4">AMD Ryzen 7 5700X3D 8-Core Processor · 16 threads · median of 5 runs</text>
+</svg>

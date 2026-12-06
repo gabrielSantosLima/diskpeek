@@ -10,3 +10,6 @@ target/
 # Local planning artifacts (not versioned)
 docs/plans/
 docs/mock/
+
+# Generated benchmark results (not versioned)
+docs/benchmarks/

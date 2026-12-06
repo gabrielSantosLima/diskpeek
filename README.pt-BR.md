@@ -40,27 +40,60 @@ perfil inteiro leva segundos.
 
 ## Desempenho
 
-Medido em um perfil de 463 GB com cerca de 1,8 milhão de arquivos em um AMD Ryzen 7 5700X3D (8 núcleos / 16 threads):
+A mesma árvore é medida no Windows e dentro do WSL2, contra a ferramenta que um
+usuário usaria em cada plataforma, nas formas serial e paralela:
+`Get-ChildItem -Recurse` e um pool de runspaces no Windows; `find`/`du` e
+`xargs -P` no Linux. Cada ferramenta rodou um aquecimento e cinco execuções
+cronometradas, com a ordem rotacionada; as figuras mostram a mediana.
+
+O conjunto de dados é uma árvore de projetos de 28,4 GB com 90.911 arquivos e
+18.327 pastas, em um AMD Ryzen 7 5700X3D (8 núcleos / 16 threads), Windows 11 e
+Ubuntu 24.04 no WSL2.
+
+### scan
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-dark.svg">
-  <img src="assets/benchmark.svg" alt="Tempo de varredura em segundos: stat por arquivo cerca de 209 s, PowerShell nativo cerca de 34 s, Rust nativo cerca de 6,4 s, em um AMD Ryzen 7 5700X3D (8 núcleos / 16 threads)" width="640">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-scan-dark.svg">
+  <img src="assets/benchmark-scan.svg" alt="tempo do scan: diskpeek contra o baseline nativo no Windows e no Linux (WSL2), escala log, menor é melhor" width="760">
 </picture>
 
-### Linux (WSL2)
+### big
 
-Medido dentro do Ubuntu 24.04 no WSL2 (Rust 1.89) no mesmo AMD Ryzen 7 5700X3D
-(8 núcleos / 16 threads). Este é um conjunto de dados diferente do perfil
-Windows acima:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-big-dark.svg">
+  <img src="assets/benchmark-big.svg" alt="tempo do big, arquivos com 500 MB ou mais: diskpeek contra o baseline nativo no Windows e no Linux (WSL2), escala log" width="760">
+</picture>
 
-| Comando | Escopo | Tempo |
-| --- | --- | --- |
-| `diskpeek scan / --top 5` | 13,1 GB, 321.848 arquivos, 25.320 pastas (mounts ignorados) | 0,82 s |
-| `diskpeek scan /home/<user> --top 5` | 5,6 GB, 121.575 arquivos, 13.332 pastas | 0,38 s |
-| `diskpeek big /home/<user> --min 500MB --top 5` | 5,6 GB | 0,06 s |
-| `diskpeek dirs /home/<user> --names node_modules,venv,.venv --min 300MB` | 5,6 GB | 0,06 s |
+### dirs
 
-Reproduza com `bash scripts/bench-linux.sh`.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-dirs-dark.svg">
+  <img src="assets/benchmark-dirs.svg" alt="tempo do dirs, pastas de cache com 300 MB ou mais: diskpeek contra o baseline nativo no Windows e no Linux (WSL2), escala log" width="760">
+</picture>
+
+| Comando | Plataforma | Baseline | diskpeek | baseline nativo | Razão |
+| --- | --- | --- | --- | --- | --- |
+| scan | Windows | serial | 323 ms (p95 344 ms) | 9,7 s (p95 9,8 s) | 30× |
+| scan | Windows | parallel | 323 ms (p95 344 ms) | 2,4 s (p95 2,7 s) | 7,6× |
+| scan | Linux (WSL2) | serial | 33,3 s (p95 34,4 s) | 2m (p95 2m 4s) | 3,6× |
+| scan | Linux (WSL2) | parallel | 33,3 s (p95 34,4 s) | 1m 59s (p95 2m) | 3,6× |
+| big | Windows | serial | 332 ms (p95 345 ms) | 9,5 s (p95 9,5 s) | 29× |
+| big | Windows | parallel | 332 ms (p95 345 ms) | 2,5 s (p95 2,5 s) | 7,4× |
+| big | Linux (WSL2) | serial | 32,1 s (p95 35 s) | 2m (p95 2m 1s) | 3,7× |
+| big | Linux (WSL2) | parallel | 32,1 s (p95 35 s) | 1m 57s (p95 2m 1s) | 3,6× |
+| dirs | Windows | serial | 573 ms (p95 648 ms) | 11,7 s (p95 11,9 s) | 20× |
+| dirs | Windows | parallel | 573 ms (p95 648 ms) | 5 s (p95 5,7 s) | 8,7× |
+| dirs | Linux (WSL2) | serial | 1m 24s (p95 1m 28s) | 1m 21s (p95 1m 25s) | ≈ 0,96× |
+| dirs | Linux (WSL2) | parallel | 1m 24s (p95 1m 28s) | 1m 18s (p95 1m 22s) | ≈ 0,93× |
+
+O WSL lê o disco do Windows via drvfs, que é mais lento que um filesystem
+nativo, então as linhas do Linux medem o diskpeek no NTFS de dentro do WSL, e
+não I/O nativo em ext4. Isso também limita o baseline paralelo no Linux: o
+`xargs -P` quase não ajuda porque o gargalo é o drvfs, não a CPU. Nesse mount, o
+`dirs` fica praticamente empatado com as ferramentas nativas (um pouco atrás).
+
+Reproduza com `powershell -ExecutionPolicy Bypass -File scripts/bench/run-windows.ps1`
+e `bash scripts/bench/run-linux.sh`; veja `scripts/bench/README.md`.
 
 ## Como funciona
 
