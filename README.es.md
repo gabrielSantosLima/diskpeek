@@ -51,41 +51,54 @@ El conjunto de datos es un árbol de proyectos de 28,4 GB con 90.911 archivos y
 18.327 carpetas, en un AMD Ryzen 7 5700X3D (8 núcleos / 16 hilos), Windows 11 y
 Ubuntu 24.04 en WSL2.
 
-### scan
+Comandos ejecutados para cada informe (`<root>` es la raíz del dataset):
+
+| Informe | diskpeek | baseline Windows | baseline Linux |
+| --- | --- | --- | --- |
+| `scan` | `diskpeek scan <root> --top 0` | `Get-ChildItem -Recurse` | `find <root> -xdev -printf '%y %s\n'` |
+| `big` | `diskpeek big <root> --min 500MB --top 0` | mismo recorrido, archivos de 500 MB o más | `find <root> -xdev -type f -size +499M` |
+| `dirs` | `diskpeek dirs <root> --names node_modules,venv,.venv --min 300MB` | mismo recorrido más el tamaño recursivo de cada carpeta | `find <root> -xdev -type d -name ...` más `du -sbx` |
+
+La variante paralela ejecuta los mismos comandos divididos por las carpetas de
+nivel superior.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-scan-dark.svg">
   <img src="assets/benchmark-scan.svg" alt="tiempo de scan: diskpeek frente al baseline nativo en Windows y Linux (WSL2), escala log, menor es mejor" width="760">
 </picture>
 
-### big
-
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-big-dark.svg">
   <img src="assets/benchmark-big.svg" alt="tiempo de big, archivos de 500 MB o más: diskpeek frente al baseline nativo en Windows y Linux (WSL2), escala log" width="760">
 </picture>
-
-### dirs
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-dirs-dark.svg">
   <img src="assets/benchmark-dirs.svg" alt="tiempo de dirs, carpetas de caché de 300 MB o más: diskpeek frente al baseline nativo en Windows y Linux (WSL2), escala log" width="760">
 </picture>
 
-| Comando | Plataforma | Baseline | diskpeek | baseline nativo | Relación |
-| --- | --- | --- | --- | --- | --- |
-| scan | Windows | serial | 323 ms (p95 344 ms) | 9,7 s (p95 9,8 s) | 30× |
-| scan | Windows | parallel | 323 ms (p95 344 ms) | 2,4 s (p95 2,7 s) | 7,6× |
-| scan | Linux (WSL2) | serial | 33,3 s (p95 34,4 s) | 2m (p95 2m 4s) | 3,6× |
-| scan | Linux (WSL2) | parallel | 33,3 s (p95 34,4 s) | 1m 59s (p95 2m) | 3,6× |
-| big | Windows | serial | 332 ms (p95 345 ms) | 9,5 s (p95 9,5 s) | 29× |
-| big | Windows | parallel | 332 ms (p95 345 ms) | 2,5 s (p95 2,5 s) | 7,4× |
-| big | Linux (WSL2) | serial | 32,1 s (p95 35 s) | 2m (p95 2m 1s) | 3,7× |
-| big | Linux (WSL2) | parallel | 32,1 s (p95 35 s) | 1m 57s (p95 2m 1s) | 3,6× |
-| dirs | Windows | serial | 573 ms (p95 648 ms) | 11,7 s (p95 11,9 s) | 20× |
-| dirs | Windows | parallel | 573 ms (p95 648 ms) | 5 s (p95 5,7 s) | 8,7× |
-| dirs | Linux (WSL2) | serial | 1m 24s (p95 1m 28s) | 1m 21s (p95 1m 25s) | ≈ 0,96× |
-| dirs | Linux (WSL2) | parallel | 1m 24s (p95 1m 28s) | 1m 18s (p95 1m 22s) | ≈ 0,93× |
+<table>
+<thead>
+<tr><th>Plataforma</th><th>Herramienta</th><th>Serial</th><th>Paralelo</th><th>Relación (serial / paralelo)</th></tr>
+</thead>
+<tbody>
+<tr><td colspan="5"><strong>scan</strong></td></tr>
+<tr><td>Windows</td><td>diskpeek</td><td>323 ms (p95 344 ms)</td><td>323 ms (p95 344 ms)</td><td>—</td></tr>
+<tr><td></td><td>PowerShell</td><td>9,7 s (p95 9,8 s)</td><td>2,4 s (p95 2,7 s)</td><td>30× / 7,6×</td></tr>
+<tr><td>Linux (WSL2)</td><td>diskpeek</td><td>33,3 s (p95 34,4 s)</td><td>33,3 s (p95 34,4 s)</td><td>—</td></tr>
+<tr><td></td><td>find/du</td><td>2m (p95 2m 4s)</td><td>1m 59s (p95 2m)</td><td>3,6× / 3,6×</td></tr>
+<tr><td colspan="5"><strong>big</strong></td></tr>
+<tr><td>Windows</td><td>diskpeek</td><td>332 ms (p95 345 ms)</td><td>332 ms (p95 345 ms)</td><td>—</td></tr>
+<tr><td></td><td>PowerShell</td><td>9,5 s (p95 9,5 s)</td><td>2,5 s (p95 2,5 s)</td><td>29× / 7,4×</td></tr>
+<tr><td>Linux (WSL2)</td><td>diskpeek</td><td>32,1 s (p95 35 s)</td><td>32,1 s (p95 35 s)</td><td>—</td></tr>
+<tr><td></td><td>find/du</td><td>2m (p95 2m 1s)</td><td>1m 57s (p95 2m 1s)</td><td>3,7× / 3,6×</td></tr>
+<tr><td colspan="5"><strong>dirs</strong></td></tr>
+<tr><td>Windows</td><td>diskpeek</td><td>573 ms (p95 648 ms)</td><td>573 ms (p95 648 ms)</td><td>—</td></tr>
+<tr><td></td><td>PowerShell</td><td>11,7 s (p95 11,9 s)</td><td>5 s (p95 5,7 s)</td><td>20× / 8,7×</td></tr>
+<tr><td>Linux (WSL2)</td><td>diskpeek</td><td>1m 24s (p95 1m 28s)</td><td>1m 24s (p95 1m 28s)</td><td>—</td></tr>
+<tr><td></td><td>find/du</td><td>1m 21s (p95 1m 25s)</td><td>1m 18s (p95 1m 22s)</td><td>≈ 0,96× / ≈ 0,93×</td></tr>
+</tbody>
+</table>
 
 WSL lee la unidad de Windows a través de drvfs, que es más lento que un sistema
 de archivos nativo, así que las filas de Linux miden diskpeek sobre NTFS desde

@@ -314,24 +314,52 @@ for (const command of commands) {
   }
 }
 
-function tableRow(row) {
+function ratioText(row) {
+  if (!row) return "—";
   const ratio = row.baseline.median / row.diskpeek.median;
-  const nearParity = ratio >= 0.9 && ratio <= 1.1;
-  return `| ${row.command} | ${platformLabels[row.platform]} | ${row.variant} | ${formatMs(
-    row.diskpeek.median,
-  )} (p95 ${formatMs(row.diskpeek.p95)}) | ${formatMs(row.baseline.median)} (p95 ${formatMs(
-    row.baseline.p95,
-  )}) | ${nearParity ? "≈ " : ""}${formatRatio(ratio)} |`;
+  const approx = ratio >= 0.9 && ratio <= 1.1 ? "≈ " : "";
+  return `${approx}${formatRatio(ratio)}`;
 }
 
-const summary = [
-  `| Command | Platform | Baseline | diskpeek | native baseline | Ratio |`,
-  `| --- | --- | --- | --- | --- | --- |`,
-  ...commands.flatMap((command) =>
-    rows.filter((row) => row.command === command).map((row) => tableRow(row)),
-  ),
-  "",
-].join("\n");
+function timeCell(value) {
+  return value ? `${formatMs(value.median)} (p95 ${formatMs(value.p95)})` : "—";
+}
+
+const lines = [
+  "<table>",
+  "<thead>",
+  "<tr><th>Platform</th><th>Tool</th><th>Serial</th><th>Parallel</th><th>Ratio (serial / parallel)</th></tr>",
+  "</thead>",
+  "<tbody>",
+];
+
+for (const command of commands) {
+  lines.push(`<tr><td colspan="5"><strong>${command}</strong></td></tr>`);
+  for (const platform of platforms) {
+    const serial = rows.find(
+      (row) => row.command === command && row.platform === platform && row.variant === "serial",
+    );
+    const parallel = rows.find(
+      (row) => row.command === command && row.platform === platform && row.variant === "parallel",
+    );
+    const diskpeek = serial?.diskpeek ?? parallel?.diskpeek;
+    lines.push(
+      `<tr><td>${platformLabels[platform]}</td><td>diskpeek</td><td>${timeCell(
+        diskpeek,
+      )}</td><td>${timeCell(diskpeek)}</td><td>—</td></tr>`,
+    );
+    lines.push(
+      `<tr><td></td><td>${baselineNames[platform]}</td><td>${timeCell(
+        serial?.baseline,
+      )}</td><td>${timeCell(parallel?.baseline)}</td><td>${ratioText(serial)} / ${ratioText(
+        parallel,
+      )}</td></tr>`,
+    );
+  }
+}
+
+lines.push("</tbody>", "</table>", "");
+const summary = `${lines.join("\n")}\n`;
 
 writeFileSync(join(outDocs, "summary.md"), summary);
 console.log(`wrote ${join(outDocs, "summary.md")}`);
