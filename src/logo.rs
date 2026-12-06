@@ -139,13 +139,11 @@ fn to_braille(grid: &[Vec<Option<f64>>]) -> Vec<Vec<LogoCell>> {
         for cell_x in 0..WIDTH / 2 {
             let mut bits = 0u32;
             let mut depth = f64::NEG_INFINITY;
-            for dy in 0..4 {
-                for dx in 0..2 {
-                    if let Some(z) = grid[cell_y * 4 + dy][cell_x * 2 + dx] {
+            for (dy, row) in grid[cell_y * 4..cell_y * 4 + 4].iter().enumerate() {
+                for (dx, cell) in row[cell_x * 2..cell_x * 2 + 2].iter().enumerate() {
+                    if let Some(z) = *cell {
                         bits |= BITS[dx][dy];
-                        if z > depth {
-                            depth = z;
-                        }
+                        depth = depth.max(z);
                     }
                 }
             }
@@ -172,12 +170,10 @@ fn to_ascii(grid: &[Vec<Option<f64>>]) -> Vec<Vec<LogoCell>> {
         let mut line = Vec::with_capacity(WIDTH / 2);
         for cell_x in 0..WIDTH / 2 {
             let mut depth = f64::NEG_INFINITY;
-            for dy in 0..4 {
-                for dx in 0..2 {
-                    if let Some(z) = grid[cell_y * 4 + dy][cell_x * 2 + dx] {
-                        if z > depth {
-                            depth = z;
-                        }
+            for row in &grid[cell_y * 4..cell_y * 4 + 4] {
+                for cell in &row[cell_x * 2..cell_x * 2 + 2] {
+                    if let Some(z) = *cell {
+                        depth = depth.max(z);
                     }
                 }
             }

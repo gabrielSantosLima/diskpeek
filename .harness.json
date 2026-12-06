@@ -24,7 +24,8 @@
     ],
     "ciDepth": "full",
     "os": [
-      "windows-latest"
+      "windows-latest",
+      "ubuntu-latest"
     ]
   },
   "version": {
