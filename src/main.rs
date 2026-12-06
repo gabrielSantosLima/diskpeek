@@ -226,8 +226,9 @@ fn process_dir(dir: &Path, cfg: &Config, agg: &mut Agg) -> Vec<PathBuf> {
     for e in entries {
         if e.is_dir {
             agg.dirs += 1;
-            if !e.reparse {
-                subdirs.push(dir.join(&e.name));
+            let path = dir.join(&e.name);
+            if !e.reparse && crate::platform::same_filesystem(&cfg.root, &path) {
+                subdirs.push(path);
             }
         } else {
             agg.files += 1;
@@ -342,21 +343,22 @@ fn run(root: PathBuf, mode: Mode) -> Merged {
     m
 }
 
-fn dir_size(dir: &Path) -> u64 {
+fn dir_size(root: &Path, dir: &Path) -> u64 {
     let (entries, _) = enumerate(dir);
     let mut total = 0u64;
     let mut subs = Vec::new();
     for e in entries {
         if e.is_dir {
-            if !e.reparse {
-                subs.push(dir.join(&e.name));
+            let path = dir.join(&e.name);
+            if !e.reparse && crate::platform::same_filesystem(root, &path) {
+                subs.push(path);
             }
         } else {
             total += e.size;
         }
     }
     for s in subs {
-        total += dir_size(&s);
+        total += dir_size(root, &s);
     }
     total
 }
@@ -465,7 +467,7 @@ fn run_dirs(root: &Path, names: Option<Vec<String>>, min: &str, case_sensitive: 
                     break;
                 }
                 let d = &matched[i];
-                let size = dir_size(d);
+                let size = dir_size(d, d);
                 if size >= min_bytes {
                     results_mutex.lock().unwrap().push((d.clone(), size));
                 }

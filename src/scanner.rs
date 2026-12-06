@@ -51,7 +51,7 @@ fn run(root: PathBuf, threads: usize, cancel: Arc<AtomicBool>, tx: Sender<ScanEv
         let path = root.join(&entry.name);
         if entry.is_dir {
             dirs += 1;
-            if entry.reparse {
+            if entry.reparse || !crate::platform::same_filesystem(&root, &path) {
                 done += 1;
             } else {
                 tasks.push(path);
@@ -71,6 +71,7 @@ fn run(root: PathBuf, threads: usize, cancel: Arc<AtomicBool>, tx: Sender<ScanEv
     let done_atomic = Arc::new(AtomicU64::new(done));
     let queue = Arc::new(Mutex::new(tasks));
     let results: Arc<Mutex<Vec<ScanResult>>> = Arc::new(Mutex::new(Vec::new()));
+    let scan_root = Arc::new(root.clone());
 
     let workers = threads.max(1).min(queue.lock().unwrap().len().max(1));
 
@@ -83,6 +84,7 @@ fn run(root: PathBuf, threads: usize, cancel: Arc<AtomicBool>, tx: Sender<ScanEv
             let bytes = Arc::clone(&bytes_atomic);
             let done = Arc::clone(&done_atomic);
             let results = Arc::clone(&results);
+            let scan_root = Arc::clone(&scan_root);
             let tx = tx.clone();
 
             scope.spawn(move || loop {
@@ -95,6 +97,7 @@ fn run(root: PathBuf, threads: usize, cancel: Arc<AtomicBool>, tx: Sender<ScanEv
                 let mut local_sizes = HashMap::new();
                 let mut last_emit = Instant::now();
                 let size = scan_tree(
+                    scan_root.as_path(),
                     &dir,
                     &cancel,
                     &files,
@@ -148,6 +151,7 @@ fn run(root: PathBuf, threads: usize, cancel: Arc<AtomicBool>, tx: Sender<ScanEv
 
 #[allow(clippy::too_many_arguments)]
 fn scan_tree(
+    root: &Path,
     dir: &Path,
     cancel: &AtomicBool,
     files: &AtomicU64,
@@ -200,8 +204,11 @@ fn scan_tree(
         if cancel.load(Ordering::Relaxed) {
             break;
         }
+        if !crate::platform::same_filesystem(root, &sub) {
+            continue;
+        }
         let size = scan_tree(
-            &sub, cancel, files, dirs, bytes, done, total, sizes, last_emit, tx,
+            root, &sub, cancel, files, dirs, bytes, done, total, sizes, last_emit, tx,
         );
         sizes.insert(sub, size);
         total_bytes += size;

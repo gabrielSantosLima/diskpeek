@@ -54,6 +54,7 @@ Windows acima:
 
 | Comando | Escopo | Tempo |
 | --- | --- | --- |
+| `diskpeek scan / --top 5` | 13,6 GB, 324.984 arquivos, 26.061 pastas (mounts ignorados) | 0,76 s |
 | `diskpeek scan /home/<user> --top 5` | 6,0 GB, 123.270 arquivos, 13.700 pastas | 0,42 s |
 | `diskpeek big /home/<user> --min 500MB --top 5` | 6,0 GB | 0,07 s |
 | `diskpeek dirs /home/<user> --names node_modules,venv,.venv --min 300MB` | 6,0 GB | 0,08 s |
