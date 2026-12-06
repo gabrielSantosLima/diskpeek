@@ -46,6 +46,20 @@ Measured on a 463 GB profile with about 1.8 million files on an AMD Ryzen 7 5700
   <img src="assets/benchmark.svg" alt="Scan time in seconds: per-file stat about 209 s, native PowerShell about 34 s, native Rust about 6.4 s, on an AMD Ryzen 7 5700X3D (8 cores / 16 threads)" width="640">
 </picture>
 
+### Linux (WSL2)
+
+Measured inside Ubuntu 24.04 on WSL2 (Rust 1.89) on the same AMD Ryzen 7
+5700X3D (8 cores / 16 threads). This is a different dataset from the Windows
+profile above:
+
+| Command | Scope | Time |
+| --- | --- | --- |
+| `diskpeek scan /home/<user> --top 5` | 6.0 GB, 123,270 files, 13,700 folders | 0.42 s |
+| `diskpeek big /home/<user> --min 500MB --top 5` | 6.0 GB | 0.07 s |
+| `diskpeek dirs /home/<user> --names node_modules,venv,.venv --min 300MB` | 6.0 GB | 0.08 s |
+
+Reproduce with `bash scripts/bench-linux.sh`.
+
 ## How it works
 
 1. **Win32 enumeration** — `FindFirstFileExW` with `FIND_FIRST_EX_LARGE_FETCH`

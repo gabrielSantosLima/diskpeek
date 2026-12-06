@@ -46,6 +46,20 @@ Medido en un perfil de 463 GB con cerca de 1,8 millones de archivos en un AMD Ry
   <img src="assets/benchmark.svg" alt="Tiempo de escaneo en segundos: stat por archivo cerca de 209 s, PowerShell nativo cerca de 34 s, Rust nativo cerca de 6,4 s, en un AMD Ryzen 7 5700X3D (8 núcleos / 16 hilos)" width="640">
 </picture>
 
+### Linux (WSL2)
+
+Medido dentro de Ubuntu 24.04 en WSL2 (Rust 1.89) en el mismo AMD Ryzen 7
+5700X3D (8 núcleos / 16 hilos). Este es un conjunto de datos diferente del
+perfil de Windows anterior:
+
+| Comando | Alcance | Tiempo |
+| --- | --- | --- |
+| `diskpeek scan /home/<user> --top 5` | 6,0 GB, 123.270 archivos, 13.700 carpetas | 0,42 s |
+| `diskpeek big /home/<user> --min 500MB --top 5` | 6,0 GB | 0,07 s |
+| `diskpeek dirs /home/<user> --names node_modules,venv,.venv --min 300MB` | 6,0 GB | 0,08 s |
+
+Reproduce con `bash scripts/bench-linux.sh`.
+
 ## Cómo funciona
 
 1. **Enumeración Win32** — `FindFirstFileExW` con `FIND_FIRST_EX_LARGE_FETCH`

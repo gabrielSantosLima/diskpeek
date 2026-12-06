@@ -46,6 +46,20 @@ Medido em um perfil de 463 GB com cerca de 1,8 milhão de arquivos em um AMD Ryz
   <img src="assets/benchmark.svg" alt="Tempo de varredura em segundos: stat por arquivo cerca de 209 s, PowerShell nativo cerca de 34 s, Rust nativo cerca de 6,4 s, em um AMD Ryzen 7 5700X3D (8 núcleos / 16 threads)" width="640">
 </picture>
 
+### Linux (WSL2)
+
+Medido dentro do Ubuntu 24.04 no WSL2 (Rust 1.89) no mesmo AMD Ryzen 7 5700X3D
+(8 núcleos / 16 threads). Este é um conjunto de dados diferente do perfil
+Windows acima:
+
+| Comando | Escopo | Tempo |
+| --- | --- | --- |
+| `diskpeek scan /home/<user> --top 5` | 6,0 GB, 123.270 arquivos, 13.700 pastas | 0,42 s |
+| `diskpeek big /home/<user> --min 500MB --top 5` | 6,0 GB | 0,07 s |
+| `diskpeek dirs /home/<user> --names node_modules,venv,.venv --min 300MB` | 6,0 GB | 0,08 s |
+
+Reproduza com `bash scripts/bench-linux.sh`.
+
 ## Como funciona
 
 1. **Enumeração Win32** — `FindFirstFileExW` com `FIND_FIRST_EX_LARGE_FETCH`
