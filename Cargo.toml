@@ -2,7 +2,7 @@
 name = "diskpeek"
 version = "1.0.1"
 edition = "2021"
-description = "Fast, multithreaded disk usage scanner (native Win32, Rust)"
+description = "Fast, multithreaded disk usage scanner"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }

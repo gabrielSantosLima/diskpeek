@@ -38,7 +38,7 @@ pub fn spawn(root: PathBuf, threads: usize, cancel: Arc<AtomicBool>, tx: Sender<
 
 fn run(root: PathBuf, threads: usize, cancel: Arc<AtomicBool>, tx: Sender<ScanEvent>) {
     let started = Instant::now();
-    let (entries, _) = crate::enumerate(&root);
+    let (entries, _) = crate::platform::enumerate(&root);
 
     let mut files = 0u64;
     let mut dirs = 0u64;
@@ -163,7 +163,7 @@ fn scan_tree(
         return 0;
     }
 
-    let (entries, _) = crate::enumerate(dir);
+    let (entries, _) = crate::platform::enumerate(dir);
     let mut total_bytes = 0u64;
     let mut subdirs = Vec::new();
 

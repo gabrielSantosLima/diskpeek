@@ -1,119 +1,18 @@
 use clap::{Parser, Subcommand};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
-use std::ffi::{c_void, OsString};
-use std::os::windows::ffi::OsStrExt;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
-use std::{mem, ptr};
 
 mod logo;
+mod platform;
 mod scanner;
 mod tui;
 
-// ===================== Win32 FFI =====================
-
-const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
-const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-const FIND_EX_INFO_BASIC: u32 = 1;
-const SEARCH_NAME_MATCH: u32 = 0;
-const LARGE_FETCH: u32 = 0x2;
-
-#[allow(non_snake_case, clippy::upper_case_acronyms)]
-#[repr(C)]
-struct FILETIME {
-    dwLowDateTime: u32,
-    dwHighDateTime: u32,
-}
-
-#[allow(non_snake_case)]
-#[repr(C)]
-struct WIN32_FIND_DATAW {
-    dwFileAttributes: u32,
-    ftCreationTime: FILETIME,
-    ftLastAccessTime: FILETIME,
-    ftLastWriteTime: FILETIME,
-    nFileSizeHigh: u32,
-    nFileSizeLow: u32,
-    dwReserved0: u32,
-    dwReserved1: u32,
-    cFileName: [u16; 260],
-    cAlternateFileName: [u16; 14],
-}
-
-#[link(name = "kernel32")]
-extern "system" {
-    fn FindFirstFileExW(
-        lpFileName: *const u16,
-        fInfoLevelId: u32,
-        lpFindFileData: *mut WIN32_FIND_DATAW,
-        fSearchOp: u32,
-        lpSearchFilter: *const c_void,
-        dwAdditionalFlags: u32,
-    ) -> isize;
-    fn FindNextFileW(hFindFile: isize, lpFindFileData: *mut WIN32_FIND_DATAW) -> i32;
-    fn FindClose(hFindFile: isize) -> i32;
-}
-
-struct NativeEntry {
-    name: String,
-    size: u64,
-    is_dir: bool,
-    reparse: bool,
-}
-
-fn wide_name(buf: &[u16]) -> String {
-    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-    String::from_utf16_lossy(&buf[..len])
-}
-
-/// Native enumeration of a directory. The size comes straight from the
-/// directory entry (no per-file `stat`). Returns the entries and the number of
-/// errors.
-fn enumerate(dir: &Path) -> (Vec<NativeEntry>, u64) {
-    let mut wide: Vec<u16> = dir.as_os_str().encode_wide().collect();
-    if wide.last().is_none_or(|&c| c != b'\\' as u16) {
-        wide.push(b'\\' as u16);
-    }
-    wide.push(b'*' as u16);
-    wide.push(0);
-
-    let mut data: WIN32_FIND_DATAW = unsafe { mem::zeroed() };
-    let handle = unsafe {
-        FindFirstFileExW(
-            wide.as_ptr(),
-            FIND_EX_INFO_BASIC,
-            &mut data,
-            SEARCH_NAME_MATCH,
-            ptr::null(),
-            LARGE_FETCH,
-        )
-    };
-    let mut entries = Vec::new();
-    if handle == -1 {
-        return (entries, 1);
-    }
-
-    loop {
-        let name = wide_name(&data.cFileName);
-        if name != "." && name != ".." {
-            let attrs = data.dwFileAttributes;
-            entries.push(NativeEntry {
-                name,
-                size: ((data.nFileSizeHigh as u64) << 32) | (data.nFileSizeLow as u64),
-                is_dir: attrs & FILE_ATTRIBUTE_DIRECTORY != 0,
-                reparse: attrs & FILE_ATTRIBUTE_REPARSE_POINT != 0,
-            });
-        }
-        if unsafe { FindNextFileW(handle, &mut data) } == 0 {
-            break;
-        }
-    }
-    unsafe { FindClose(handle) };
-    (entries, 0)
-}
+use crate::platform::enumerate;
 
 // ===================== CLI =====================
 
@@ -287,7 +186,7 @@ fn push_top(heap: &mut BinaryHeap<Reverse<(u64, PathBuf)>>, cap: usize, size: u6
 
 fn print_top_files(heap: BinaryHeap<Reverse<(u64, PathBuf)>>) {
     let mut files: Vec<(u64, PathBuf)> = heap.into_iter().map(|Reverse(x)| x).collect();
-    files.sort_by(|a, b| b.0.cmp(&a.0));
+    files.sort_by_key(|a| Reverse(a.0));
     for (size, path) in files {
         println!("{:>10}  {}", human(size), path.display());
     }
@@ -477,7 +376,7 @@ fn run_scan(root: &Path, top: usize) {
     println!("Threads : {}", num_threads());
 
     let mut children: Vec<(OsString, u64)> = m.child.into_iter().collect();
-    children.sort_by(|a, b| b.1.cmp(&a.1));
+    children.sort_by_key(|a| Reverse(a.1));
     println!(
         "\n== Largest top-level items ({} of {}) ==",
         top.min(children.len()),
@@ -574,7 +473,7 @@ fn run_dirs(root: &Path, names: Option<Vec<String>>, min: &str, case_sensitive: 
         }
     });
     let mut results = results_mutex.into_inner().unwrap();
-    results.sort_by(|a, b| b.1.cmp(&a.1));
+    results.sort_by_key(|a| Reverse(a.1));
 
     println!("Path    : {}", root.display());
     println!("Names   : {}", names.join(", "));
