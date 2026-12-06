@@ -108,6 +108,12 @@ curl -fsSL https://raw.githubusercontent.com/gabrielSantosLima/diskpeek/main/ins
 The installer puts `diskpeek` in `~/.local/bin` and prints a PATH hint. Set
 `INSTALL_DIR` to choose another directory.
 
+Or install the Debian package from the release:
+
+```bash
+sudo apt install ./diskpeek_*_amd64.deb
+```
+
 ## Getting started
 
 Build from source on Windows:

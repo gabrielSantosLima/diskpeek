@@ -7,7 +7,6 @@ set -eu
 REPO="gabrielSantosLima/diskpeek"
 VERSION="${1:-${VERSION:-latest}}"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
-ASSET="diskpeek-x86_64-unknown-linux-gnu.tar.gz"
 
 case "$(uname -m)" in
   x86_64 | amd64) ;;
@@ -42,9 +41,19 @@ fetch() {
 echo "diskpeek installer"
 echo "  repository: $REPO"
 echo "  version:    $VERSION"
-echo "  asset:      $ASSET"
 
-fetch "$BASE/$ASSET" "$tmp/$ASSET"
+ASSET=""
+for candidate in diskpeek-linux-x86_64.tar.gz diskpeek-x86_64-unknown-linux-gnu.tar.gz; do
+  if fetch "$BASE/$candidate" "$tmp/$candidate" 2>/dev/null; then
+    ASSET="$candidate"
+    break
+  fi
+done
+if [ -z "$ASSET" ]; then
+  echo "No Linux asset found for $VERSION." >&2
+  exit 1
+fi
+echo "  asset:      $ASSET"
 
 if fetch "$BASE/$ASSET.sha256" "$tmp/$ASSET.sha256" 2>/dev/null; then
   expected="$(awk '{print $1}' "$tmp/$ASSET.sha256")"

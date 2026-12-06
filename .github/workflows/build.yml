@@ -67,13 +67,33 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          name="diskpeek-x86_64-unknown-linux-gnu"
+          name="diskpeek-linux-x86_64"
           stage="target/package/$name"
           mkdir -p "$stage"
           cp target/release/diskpeek "$stage/"
           cp LICENSE README.md "$stage/"
           tar -czf "target/$name.tar.gz" -C "$stage" .
           (cd target && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+
+          version="$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)"
+          pkg="target/package/diskpeek_${version}_amd64"
+          mkdir -p "$pkg/DEBIAN" "$pkg/usr/bin" "$pkg/usr/share/doc/diskpeek"
+          cp target/release/diskpeek "$pkg/usr/bin/diskpeek"
+          chmod 0755 "$pkg/usr/bin/diskpeek"
+          cp LICENSE "$pkg/usr/share/doc/diskpeek/copyright"
+          control="$pkg/DEBIAN/control"
+          echo "Package: diskpeek" > "$control"
+          echo "Version: $version" >> "$control"
+          echo "Architecture: amd64" >> "$control"
+          echo "Maintainer: Gabriel Santos Lima <lima.gabrieldsantos@gmail.com>" >> "$control"
+          echo "Section: utils" >> "$control"
+          echo "Priority: optional" >> "$control"
+          echo "Homepage: https://github.com/gabrielSantosLima/diskpeek" >> "$control"
+          echo "Description: Fast, native, multithreaded disk-usage scanner" >> "$control"
+          echo " diskpeek scans disk usage, finds the largest folders and files, and" >> "$control"
+          echo " locates cache directories such as node_modules and virtual environments." >> "$control"
+          dpkg-deb --build --root-owner-group "$pkg" "target/diskpeek_${version}_amd64.deb"
+          (cd target && sha256sum "diskpeek_${version}_amd64.deb" > "diskpeek_${version}_amd64.deb.sha256")
 
       - name: Upload build artifact (Windows)
         if: runner.os == 'Windows'
@@ -93,8 +113,10 @@ jobs:
           name: build-output-${{ matrix.target }}
           path: |
             target/release/diskpeek
-            target/diskpeek-x86_64-unknown-linux-gnu.tar.gz
-            target/diskpeek-x86_64-unknown-linux-gnu.tar.gz.sha256
+            target/diskpeek-linux-x86_64.tar.gz
+            target/diskpeek-linux-x86_64.tar.gz.sha256
+            target/diskpeek_*_amd64.deb
+            target/diskpeek_*_amd64.deb.sha256
           if-no-files-found: error
 
       - name: Attach artifacts to the release
@@ -108,7 +130,8 @@ jobs:
           if [ "${{ runner.os }}" = "Windows" ]; then
             files=("target/release/diskpeek.exe" "target/diskpeek-x86_64-pc-windows-msvc.zip" "target/diskpeek-x86_64-pc-windows-msvc.zip.sha256")
           else
-            files=("target/diskpeek-x86_64-unknown-linux-gnu.tar.gz" "target/diskpeek-x86_64-unknown-linux-gnu.tar.gz.sha256")
+            version="$(grep -m1 '^version = ' Cargo.toml | cut -d '"' -f2)"
+            files=("target/diskpeek-linux-x86_64.tar.gz" "target/diskpeek-linux-x86_64.tar.gz.sha256" "target/diskpeek_${version}_amd64.deb" "target/diskpeek_${version}_amd64.deb.sha256")
           fi
           existing=()
           for file in "${files[@]}"; do
