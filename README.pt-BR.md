@@ -55,10 +55,10 @@ Windows acima:
 
 | Comando | Escopo | Tempo |
 | --- | --- | --- |
-| `diskpeek scan / --top 5` | 13,6 GB, 324.984 arquivos, 26.061 pastas (mounts ignorados) | 0,76 s |
-| `diskpeek scan /home/<user> --top 5` | 6,0 GB, 123.270 arquivos, 13.700 pastas | 0,42 s |
-| `diskpeek big /home/<user> --min 500MB --top 5` | 6,0 GB | 0,07 s |
-| `diskpeek dirs /home/<user> --names node_modules,venv,.venv --min 300MB` | 6,0 GB | 0,08 s |
+| `diskpeek scan / --top 5` | 13,1 GB, 321.848 arquivos, 25.320 pastas (mounts ignorados) | 0,82 s |
+| `diskpeek scan /home/<user> --top 5` | 5,6 GB, 121.575 arquivos, 13.332 pastas | 0,38 s |
+| `diskpeek big /home/<user> --min 500MB --top 5` | 5,6 GB | 0,06 s |
+| `diskpeek dirs /home/<user> --names node_modules,venv,.venv --min 300MB` | 5,6 GB | 0,06 s |
 
 Reproduza com `bash scripts/bench-linux.sh`.
 

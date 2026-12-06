@@ -31,17 +31,19 @@ pub fn enumerate(dir: &Path) -> (Vec<NativeEntry>, u64) {
                 continue;
             }
         };
-        let metadata = match item.metadata() {
-            Ok(metadata) => metadata,
-            Err(_) => {
-                errors += 1;
-                continue;
-            }
-        };
-
         let is_dir = file_type.is_dir();
         let reparse = file_type.is_symlink();
-        let size = if is_dir || reparse { 0 } else { metadata.len() };
+        let size = if is_dir || reparse {
+            0
+        } else {
+            match item.metadata() {
+                Ok(metadata) => metadata.len(),
+                Err(_) => {
+                    errors += 1;
+                    continue;
+                }
+            }
+        };
 
         entries.push(NativeEntry {
             name,

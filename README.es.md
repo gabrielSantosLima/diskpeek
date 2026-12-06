@@ -56,10 +56,10 @@ perfil de Windows anterior:
 
 | Comando | Alcance | Tiempo |
 | --- | --- | --- |
-| `diskpeek scan / --top 5` | 13,6 GB, 324.984 archivos, 26.061 carpetas (montajes omitidos) | 0,76 s |
-| `diskpeek scan /home/<user> --top 5` | 6,0 GB, 123.270 archivos, 13.700 carpetas | 0,42 s |
-| `diskpeek big /home/<user> --min 500MB --top 5` | 6,0 GB | 0,07 s |
-| `diskpeek dirs /home/<user> --names node_modules,venv,.venv --min 300MB` | 6,0 GB | 0,08 s |
+| `diskpeek scan / --top 5` | 13,1 GB, 321.848 archivos, 25.320 carpetas (montajes omitidos) | 0,82 s |
+| `diskpeek scan /home/<user> --top 5` | 5,6 GB, 121.575 archivos, 13.332 carpetas | 0,38 s |
+| `diskpeek big /home/<user> --min 500MB --top 5` | 5,6 GB | 0,06 s |
+| `diskpeek dirs /home/<user> --names node_modules,venv,.venv --min 300MB` | 5,6 GB | 0,06 s |
 
 Reproduce con `bash scripts/bench-linux.sh`.
 

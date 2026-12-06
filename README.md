@@ -55,10 +55,10 @@ profile above:
 
 | Command | Scope | Time |
 | --- | --- | --- |
-| `diskpeek scan / --top 5` | 13.6 GB, 324,984 files, 26,061 folders (mounts skipped) | 0.76 s |
-| `diskpeek scan /home/<user> --top 5` | 6.0 GB, 123,270 files, 13,700 folders | 0.42 s |
-| `diskpeek big /home/<user> --min 500MB --top 5` | 6.0 GB | 0.07 s |
-| `diskpeek dirs /home/<user> --names node_modules,venv,.venv --min 300MB` | 6.0 GB | 0.08 s |
+| `diskpeek scan / --top 5` | 13.1 GB, 321,848 files, 25,320 folders (mounts skipped) | 0.82 s |
+| `diskpeek scan /home/<user> --top 5` | 5.6 GB, 121,575 files, 13,332 folders | 0.38 s |
+| `diskpeek big /home/<user> --min 500MB --top 5` | 5.6 GB | 0.06 s |
+| `diskpeek dirs /home/<user> --names node_modules,venv,.venv --min 300MB` | 5.6 GB | 0.06 s |
 
 Reproduce with `bash scripts/bench-linux.sh`.
 
