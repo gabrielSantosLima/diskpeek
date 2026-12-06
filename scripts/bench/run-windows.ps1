@@ -52,6 +52,9 @@ if ($Tools -eq "extra") {
 
 $script:Binary = (Resolve-Path -LiteralPath $Binary).Path
 $resolvedRoot = (Resolve-Path -LiteralPath $Root).Path
+$script:IsAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+    [Security.Principal.WindowsBuiltInRole]::Administrator
+)
 
 $toolDefs = @()
 switch ($Tools) {
@@ -75,8 +78,13 @@ switch ($Tools) {
     }
     "extra" {
         $toolDefs = @(
-            @{ Name = "wiztree"; Kind = "external" }
+            @{ Name = "wiztree"; Kind = "external"; Admin = $false }
         )
+        if ($script:IsAdmin) {
+            $toolDefs += @{ Name = "wiztree_admin"; Kind = "external"; Admin = $true }
+        } else {
+            Write-Warning "Not elevated: WizTree MFT (admin) will be skipped."
+        }
     }
 }
 
@@ -124,12 +132,13 @@ function Invoke-Baseline {
 }
 
 function Invoke-WizTree {
-    param([string]$Path)
+    param([string]$Path, [bool]$Admin)
 
     $csv = Join-Path ([System.IO.Path]::GetTempPath()) ("wiztree-bench-" + [guid]::NewGuid().ToString("N") + ".csv")
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $adminArg = if ($Admin) { "/admin=1" } else { "/admin=0" }
     $proc = Start-Process -FilePath $script:WizTree `
-        -ArgumentList @("`"$Path`"", "/export=`"$csv`"", "/admin=0", "/exportdrivecapacity=0") `
+        -ArgumentList @("`"$Path`"", "/export=`"$csv`"", $adminArg, "/exportdrivecapacity=0") `
         -Wait -PassThru -WindowStyle Hidden
     $sw.Stop()
 
@@ -211,7 +220,7 @@ foreach ($spec in $specs) {
                 $dataset = Read-DiskpeekResult -Name $name -Text $warm.Text
             }
         } elseif ($tool.Kind -eq "external") {
-            Invoke-WizTree -Path $resolvedRoot | Out-Null
+            Invoke-WizTree -Path $resolvedRoot -Admin $tool.Admin | Out-Null
         } else {
             Invoke-Baseline -Name $name -MinMB $spec.MinMB -Mode $tool.Mode | Out-Null
         }
@@ -232,7 +241,7 @@ foreach ($spec in $specs) {
                 $run = Invoke-Diskpeek -Arguments $spec.Args
                 $result = Read-DiskpeekResult -Name $name -Text $run.Text
             } elseif ($tool.Kind -eq "external") {
-                $run = Invoke-WizTree -Path $resolvedRoot
+                $run = Invoke-WizTree -Path $resolvedRoot -Admin $tool.Admin
                 $result = $run.Result
             } else {
                 $run = Invoke-Baseline -Name $name -MinMB $spec.MinMB -Mode $tool.Mode

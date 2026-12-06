@@ -310,7 +310,7 @@ function render(command, dark) {
   const runs = runLabel();
   parts.push(
     `<text x="${labelX}" y="${height - 36}" font-family="${font}" font-size="12.5" fill="${colors.muted}" font-variant-numeric="tabular-nums">${escape(
-      `same tree · ${formatBytes(dataset.bytes)} · ${dataset.files.toLocaleString("en-US")} files · ${dataset.folders.toLocaleString("en-US")} folders`,
+      `${formatBytes(dataset.bytes)} · ${dataset.files.toLocaleString("en-US")} files · ${dataset.folders.toLocaleString("en-US")} folders`,
     )}</text>`,
   );
   parts.push(
@@ -332,7 +332,7 @@ for (const command of commands) {
   }
 }
 
-const toolLabels = { wiztree: "WizTree", ncdu: "ncdu" };
+const toolLabels = { wiztree: "WizTree", wiztree_admin: "WizTree (MFT)", ncdu: "ncdu" };
 
 function renderTools(dark) {
   const colors = theme(dark);
@@ -417,6 +417,7 @@ function renderTools(dark) {
       [dpMinX, dpMaxX],
       [toolMinX, toolMaxX],
     ]) {
+      if (Math.abs(hi - lo) < 6) continue;
       parts.push(
         `<line x1="${lo.toFixed(1)}" y1="${center + 4}" x2="${hi.toFixed(1)}" y2="${center + 4}" stroke="${colors.baseline}" stroke-width="1"/>`,
         `<line x1="${lo.toFixed(1)}" y1="${center + 1}" x2="${lo.toFixed(1)}" y2="${center + 7}" stroke="${colors.baseline}" stroke-width="1"/>`,
@@ -435,9 +436,11 @@ function renderTools(dark) {
       a >= 1000 && b >= 1000
         ? `${(a / 1000).toFixed(1)}–${(b / 1000).toFixed(1)} s`
         : `${Math.round(a)}–${Math.round(b)} ms`;
+    const precise = (ms) =>
+      ms >= 10000 ? formatMs(ms) : ms >= 1000 ? `${(ms / 1000).toFixed(3)} s` : `${Math.round(ms)} ms`;
     const toolText = toolSpread > 1.2
       ? span(row.external.min, row.external.max)
-      : formatMs(row.external.median);
+      : precise(row.external.median);
     parts.push(
       `<text x="650" y="${center + 5}" font-family="${font}" font-size="13" fill="${colors.text}" text-anchor="end" font-variant-numeric="tabular-nums">${escape(
         `${formatMs(row.diskpeek.median)} → ${toolText}`,
@@ -456,11 +459,11 @@ function renderTools(dark) {
 
   const dataset = sources.windows.dataset;
   parts.push(
-    `<text x="${labelX}" y="${noteY}" font-family="${font}" font-size="11.5" fill="${colors.muted}">† no admin, no MFT · ‡ single thread · whisker = min–max (WizTree)</text>`,
+    `<text x="${labelX}" y="${noteY}" font-family="${font}" font-size="12.5" fill="${colors.muted}">† standard walk · (MFT) = admin, NTFS MFT — CSV export dominates at this size · ‡ single thread</text>`,
   );
   parts.push(
     `<text x="${labelX}" y="${datasetY}" font-family="${font}" font-size="12.5" fill="${colors.muted}" font-variant-numeric="tabular-nums">${escape(
-      `same tree · ${formatBytes(dataset.bytes)} · ${dataset.files.toLocaleString("en-US")} files · ${dataset.folders.toLocaleString("en-US")} folders`,
+      `${formatBytes(dataset.bytes)} · ${dataset.files.toLocaleString("en-US")} files · ${dataset.folders.toLocaleString("en-US")} folders`,
     )}</text>`,
   );
   parts.push(

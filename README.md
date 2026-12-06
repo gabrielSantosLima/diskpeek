@@ -108,17 +108,20 @@ same protocol (`scan` only):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/benchmark-tools-dark.svg">
-  <img src="assets/benchmark-tools.svg" alt="scan time: diskpeek versus WizTree (no admin) on Windows and ncdu on Linux (WSL2), log scale" width="760">
+  <img src="assets/benchmark-tools.svg" alt="scan time: diskpeek versus WizTree (without and with MFT) on Windows and ncdu on Linux (WSL2), log scale" width="760">
 </picture>
 
 | Platform | Tool | diskpeek | tool | Ratio |
 | --- | --- | --- | --- | --- |
-| Windows | WizTree | 323 ms (p95 344 ms) | 2.01 s (p95 2.03 s) | 6.2× |
-| Linux (WSL2) | ncdu | 33.3 s (p95 34.4 s) | 1m 56s (p95 1m 59s) | 3.5× |
+| Windows | WizTree 4.34 (non-admin) | 323 ms (p95 344 ms) | 1.02 s (p95 1.02 s) | 3.1× |
+| Windows | WizTree 4.34 (MFT, admin) | 323 ms (p95 344 ms) | 1.02 s (p95 1.03 s) | 3.2× |
+| Linux (WSL2) | ncdu 1.19 | 33.3 s (p95 34.4 s) | 1m 56s (p95 1m 59s) | 3.5× |
 
-WizTree runs without administrator rights, so it uses the standard directory
-walk instead of the NTFS MFT, and its time includes the CSV export; with admin
-rights the MFT scan is much faster. ncdu runs with its default single thread.
+WizTree was measured both without administrator rights (standard directory
+walk) and with administrator rights (NTFS MFT). Both modes include the CSV
+export, which dominates at this tree size, so they come out the same; diskpeek,
+which writes no export, is about 3× faster than either. ncdu runs with its
+default single thread.
 
 Reproduce with `powershell -ExecutionPolicy Bypass -File scripts/bench/run-windows.ps1`
 and `bash scripts/bench/run-linux.sh`; see `scripts/bench/README.md`.
